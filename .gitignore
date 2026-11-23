@@ -6,3 +6,4 @@ drizzle/
 get-login-link.mjs
 .worktrees/
 tests/eval/results/
+.superpowers/

@@ -5,7 +5,7 @@ import { db } from '../db/client.js';
 import { chatMessages } from '../db/schema.js';
 import { OPENROUTER_MODELS } from '../llm/models.js';
 import { CHAT_TOOLS } from './toolRegistry.js';
-import { SYSTEM_PROMPT, SYSTEM_PROMPT_NO_MEMORY } from './systemPrompt.js';
+import { buildSystemPrompt } from './systemPrompt.js';
 
 const MEMORY_TOOL_NAMES = new Set(['remember', 'recall']);
 
@@ -122,7 +122,7 @@ export async function sendChatMessage(
 ): Promise<{ reply: string; toolCalls: string[] }> {
   const askClaude = opts.askClaude ?? askClaudeWithOpenRouter;
   const memoryEnabled = opts.memoryEnabled ?? true;
-  const systemPrompt = memoryEnabled ? SYSTEM_PROMPT : SYSTEM_PROMPT_NO_MEMORY;
+  const systemPrompt = buildSystemPrompt(new Date(), memoryEnabled);
   const chatTools = memoryEnabled ? CHAT_TOOLS : CHAT_TOOLS.filter((t) => !MEMORY_TOOL_NAMES.has(t.name));
   const tools: Anthropic.Tool[] = chatTools.map((t) => ({
     name: t.name,

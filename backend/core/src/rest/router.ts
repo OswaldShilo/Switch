@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { accountsRouter } from './accounts.js';
+import { analysisRouter } from './analysis.js';
 import { banksRouter } from './banks.js';
 import { chatRouter } from './chat.js';
 import { connectorTokensRouter } from './connectorTokens.js';
@@ -10,6 +11,7 @@ import { transactionsRouter } from './transactions.js';
 
 export const apiRouter = Router();
 apiRouter.use(accountsRouter);
+apiRouter.use(analysisRouter);
 apiRouter.use(banksRouter);
 apiRouter.use(chatRouter);
 apiRouter.use(connectorTokensRouter);

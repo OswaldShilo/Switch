@@ -1,7 +1,21 @@
 'use client';
 
 import { useState } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { Button } from '@/components/ui/button';
+
+// Assistant replies come back as markdown (the model writes **bold**, numbered lists,
+// etc.) but were being rendered as literal text — this gives them real formatting
+// without pulling in a full typography plugin, just enough overrides to stay compact
+// inside a chat bubble.
+const MARKDOWN_COMPONENTS = {
+  p: ({ ...props }) => <p className="mb-2 last:mb-0" {...props} />,
+  ul: ({ ...props }) => <ul className="mb-2 list-disc space-y-0.5 pl-4 last:mb-0" {...props} />,
+  ol: ({ ...props }) => <ol className="mb-2 list-decimal space-y-0.5 pl-4 last:mb-0" {...props} />,
+  li: ({ ...props }) => <li {...props} />,
+  strong: ({ ...props }) => <strong className="font-semibold" {...props} />,
+  a: ({ ...props }) => <a className="underline" target="_blank" rel="noreferrer" {...props} />,
+};
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -62,18 +76,20 @@ export function ChatPanel({ accessToken }: { accessToken: string }) {
             No messages yet — ask about your spending, or tell Switch a rule to remember.
           </p>
         ) : (
-          messages.map((m, i) => (
-            <div
-              key={i}
-              className={
-                m.role === 'user'
-                  ? 'ml-auto max-w-[80%] rounded-lg bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground'
-                  : 'mr-auto max-w-[80%] rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap'
-              }
-            >
-              {m.content}
-            </div>
-          ))
+          messages.map((m, i) =>
+            m.role === 'user' ? (
+              <div
+                key={i}
+                className="ml-auto max-w-[80%] rounded-lg bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground"
+              >
+                {m.content}
+              </div>
+            ) : (
+              <div key={i} className="mr-auto max-w-[80%] rounded-lg bg-muted px-3 py-2 text-sm">
+                <ReactMarkdown components={MARKDOWN_COMPONENTS}>{m.content}</ReactMarkdown>
+              </div>
+            )
+          )
         )}
       </div>
 

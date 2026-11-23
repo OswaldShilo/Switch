@@ -1,6 +1,6 @@
 import uuid
 from typing import Optional, Dict, Any
-from fastapi import FastAPI, Depends, HTTPException, Query
+from fastapi import FastAPI, Depends, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
@@ -26,24 +26,38 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[settings.CORE_SERVICE_ORIGIN],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+def require_internal_key(x_internal_key: Optional[str] = Header(None)) -> None:
+    """Every route below except /health depends on this. Account IDs aren't secret —
+    without this check, anyone who knew one could read its subscriptions, anomalies, and
+    forecasts straight from this service. backend/core is the only caller that knows
+    this key (set in both services' .env as INTERNAL_SERVICE_KEY) and only forwards a
+    request here after its own Supabase-session + account-ownership check has passed."""
+    if not settings.INTERNAL_SERVICE_KEY or x_internal_key != settings.INTERNAL_SERVICE_KEY:
+        raise HTTPException(status_code=401, detail="Missing or invalid internal service key")
+
 @app.get("/health")
 def health() -> Dict[str, str]:
     return {"status": "ok", "service": "switch-analysis"}
 
-@app.post("/run/all")
+@app.post("/run/all", dependencies=[Depends(require_internal_key)])
 def run_all_pipelines(
     account_id: Optional[uuid.UUID] = Query(None, description="Optional account UUID to scope pipelines"),
     db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
     """Execute all four pipelines in sequence."""
-    sub_results = detect_subscriptions(db, account_id)
+    # Categorize first: subscriptions and anomalies both read Transaction.category to
+    # decide which transactions are even candidates (e.g. excluding Cash Withdrawal,
+    # Transfers from subscription detection). Running them before categorize meant that
+    # filter was a no-op on an account's first-ever analysis run, since every transaction's
+    # category was still null at that point.
     cat_results = categorize_transactions(db, account_id)
+    sub_results = detect_subscriptions(db, account_id)
     anomaly_results = detect_anomalies(db, account_id)
     forecast_results = generate_forecasts(db, account_id)
 
@@ -55,7 +69,7 @@ def run_all_pipelines(
         "forecasts": {"count": len(forecast_results)},
     }
 
-@app.post("/run/{pipeline}")
+@app.post("/run/{pipeline}", dependencies=[Depends(require_internal_key)])
 def run_pipeline(
     pipeline: str,
     account_id: Optional[uuid.UUID] = Query(None, description="Optional account UUID to scope pipeline"),
@@ -87,21 +101,8 @@ def run_pipeline(
             status_code=400,
             detail=f"Unknown pipeline: '{pipeline}'. Expected one of: subscriptions, categorize, anomalies, forecast"
         )
-    """Execute all four pipelines in sequence."""
-    sub_results = detect_subscriptions(db, account_id)
-    cat_results = categorize_transactions(db, account_id)
-    anomaly_results = detect_anomalies(db, account_id)
-    forecast_results = generate_forecasts(db, account_id)
 
-    return {
-        "status": "success",
-        "subscriptions": {"count": len(sub_results)},
-        "categorization": cat_results,
-        "anomalies": {"count": len(anomaly_results)},
-        "forecasts": {"count": len(forecast_results)},
-    }
-
-@app.get("/results/subscriptions/{account_id}")
+@app.get("/results/subscriptions/{account_id}", dependencies=[Depends(require_internal_key)])
 def get_subscriptions(account_id: uuid.UUID, db: Session = Depends(get_db)):
     rows = db.query(SubscriptionDetection).filter(SubscriptionDetection.account_id == account_id).all()
     return [
@@ -117,7 +118,7 @@ def get_subscriptions(account_id: uuid.UUID, db: Session = Depends(get_db)):
         for r in rows
     ]
 
-@app.get("/results/categorize/{account_id}")
+@app.get("/results/categorize/{account_id}", dependencies=[Depends(require_internal_key)])
 def get_categories(account_id: uuid.UUID, db: Session = Depends(get_db)):
     rows = (
         db.query(CategoryPrediction, Transaction)
@@ -137,7 +138,7 @@ def get_categories(account_id: uuid.UUID, db: Session = Depends(get_db)):
         for pred, txn in rows
     ]
 
-@app.get("/results/anomalies/{account_id}")
+@app.get("/results/anomalies/{account_id}", dependencies=[Depends(require_internal_key)])
 def get_anomalies(account_id: uuid.UUID, db: Session = Depends(get_db)):
     rows = db.query(AnomalyFlag).filter(AnomalyFlag.account_id == account_id).order_by(AnomalyFlag.score.desc()).all()
     return [
@@ -153,7 +154,7 @@ def get_anomalies(account_id: uuid.UUID, db: Session = Depends(get_db)):
         for r in rows
     ]
 
-@app.get("/results/forecast/{account_id}")
+@app.get("/results/forecast/{account_id}", dependencies=[Depends(require_internal_key)])
 def get_forecasts(account_id: uuid.UUID, db: Session = Depends(get_db)):
     rows = db.query(Forecast).filter(Forecast.account_id == account_id).order_by(Forecast.target_month.asc()).all()
     return [

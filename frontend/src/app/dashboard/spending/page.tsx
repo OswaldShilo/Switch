@@ -24,7 +24,7 @@ export default async function SpendingPage() {
       `/api/accounts/${account.accountId}/summary?metrics=spend_by_category,mom_trend&from=${WIDE_RANGE.from}&to=${WIDE_RANGE.to}`,
       accessToken
     ),
-    fetchAnomalies(account.accountId),
+    fetchAnomalies(account.accountId, accessToken),
   ]);
 
   const spendByCategoryRaw = (summary.spendByCategory as Array<{ category: string | null; total: string }> | undefined) ?? [];
@@ -45,7 +45,7 @@ export default async function SpendingPage() {
             {account.bank} · {account.maskedNumber}
           </p>
         </div>
-        <RunAnalysisButton accountId={account.accountId} />
+        <RunAnalysisButton accountId={account.accountId} accessToken={accessToken} />
       </div>
 
       {/* ML Anomalies Banner */}

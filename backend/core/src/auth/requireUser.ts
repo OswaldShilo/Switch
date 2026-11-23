@@ -40,12 +40,17 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
   try {
     const { data, error } = await getSupabase().auth.getUser(token);
     if (error || !data.user?.email) {
+      console.error('[requireUser] Supabase auth.getUser rejected the token:', error?.message ?? 'no user/email on response');
       res.status(401).json({ error: 'Invalid or expired token' });
       return;
     }
     req.userId = await getOrCreateUserByEmail(data.user.email);
     next();
-  } catch {
+  } catch (err) {
+    // Previously swallowed silently, reporting every failure (a real Supabase
+    // rejection, a DB error inside getOrCreateUserByEmail, anything) as the
+    // same generic 401 with no server-side trace of the actual cause.
+    console.error('[requireUser] Unexpected error verifying token:', err);
     res.status(401).json({ error: 'Invalid or expired token' });
   }
 }

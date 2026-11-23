@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDemoUserId } from '../../backend/core/src/adapter/demoUser.js';
 import { sendChatMessage, type AskClaudeFn } from '../../backend/core/src/chat/chatService.js';
-import { SYSTEM_PROMPT, SYSTEM_PROMPT_NO_MEMORY } from '../../backend/core/src/chat/systemPrompt.js';
+import { buildSystemPrompt } from '../../backend/core/src/chat/systemPrompt.js';
 import { db, pool } from '../../backend/core/src/db/client.js';
 import { auditLog, chatMessages } from '../../backend/core/src/db/schema.js';
 import { runSeed } from '../../backend/core/src/db/seed/seed.js';
@@ -107,7 +107,14 @@ describe('sendChatMessage', () => {
 
     await sendChatMessage(userId, 'test', { askClaude });
 
-    expect(capturedSystem).toBe(SYSTEM_PROMPT);
+    // Exact equality against a prompt built from a separately-constructed `new Date()`
+    // would be flaky (a midnight boundary between the two calls), so this checks content
+    // instead: the stable rule text, and that the dynamic date line exists.
+    expect(capturedSystem).toBe(buildSystemPrompt(new Date(), true));
+    // The date line is dynamic (built from the real clock, not a fixed constant) —
+    // without it, relative phrases like "last month" silently resolve against a guessed
+    // date instead of today.
+    expect(capturedSystem).toContain(`Today's date is ${new Date().toISOString().slice(0, 10)}`);
     // (a) never compute money figures in prose
     expect(capturedSystem).toContain('summarize_finances');
     expect(capturedSystem).toContain('fetch_transactions');
@@ -131,7 +138,7 @@ describe('sendChatMessage', () => {
 
     await sendChatMessage(userId, 'test', { askClaude, memoryEnabled: false });
 
-    expect(capturedSystem).toBe(SYSTEM_PROMPT_NO_MEMORY);
+    expect(capturedSystem).toBe(buildSystemPrompt(new Date(), false));
     expect(capturedToolNames).not.toContain('remember');
     expect(capturedToolNames).not.toContain('recall');
   });
