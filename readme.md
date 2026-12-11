@@ -7,10 +7,6 @@ An MCP server *and* a complete app that plugs India's RBI-regulated Account Aggr
 
 ## Setup
 
-See [`summa.md`](summa.md) for the full step-by-step (Node/Python deps, env vars, Postgres, migrations, running the server/frontend/analysis service, and tests).
-
-Quick start:
-
 ```bash
 pnpm install
 cp .env.example backend/core/.env   # fill in DATABASE_URL, Supabase keys, OPEN_ROUTER_API_KEY
@@ -18,6 +14,8 @@ pnpm db:up && pnpm db:migrate && pnpm db:seed
 pnpm --filter @switch/server dev    # http://localhost:3001
 pnpm --filter @switch/web dev       # http://localhost:3000
 ```
+
+For the Python analysis service, migrations, and the full test commands, see `backend/analysis/` and `tests/eval/RUNBOOK.md`.
 
 ## Reproducing the paper
 

@@ -8,3 +8,4 @@ get-login-link.mjs
 tests/eval/results/
 .superpowers/
 .DS_Store
+summa.md
