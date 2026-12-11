@@ -7,3 +7,4 @@ get-login-link.mjs
 .worktrees/
 tests/eval/results/
 .superpowers/
+.DS_Store
