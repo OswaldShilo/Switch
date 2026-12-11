@@ -129,13 +129,17 @@ pytest -v
 
 Requires Postgres up, migrated, seeded, *and* `alembic upgrade head` run in `backend/analysis` (step 5) — the test fixtures borrow an existing seeded account/consent and expect the 4 output tables to exist.
 
-## 10. Run the memory ON/OFF evaluation harness
+## 10. Run the 2x2 evaluation harness (in-session history x persistent memory)
 
 ```bash
-pnpm --filter @switch/tests eval
+pnpm --filter @switch/tests eval -- --repeats 1
 ```
 
-Drives the real chat pipeline through 34 questions × memory on/off (~68 live LLM calls) and writes results to `tests/eval/results/` (gitignored). Costs real OpenRouter credits — see `docs/superpowers/specs/2026-09-09-memory-eval-harness-design.md` for what it measures.
+Drives the real chat pipeline through 34 items x 4 arms (S0-S3) x repeats and writes results to
+`tests/eval/results/` (gitignored). See `tests/eval/RUNBOOK.md` for the full arm design, cost/time
+budget, and `tests/eval/analyze.py` for turning the output JSONL into pass-rate tables, Wilson
+CIs, and McNemar tests — see "Reproducing the paper" in `readme.md` for the exact commands used
+for the published results.
 
 ## 11. Connecting the MCP connector to Claude.ai (optional, for the external-LLM demo)
 
