@@ -47,4 +47,10 @@ describe('EVAL_QUESTIONS fixture', () => {
       }
     }
   });
+
+  it('no recall item gives its expected fact away in the question', () => {
+    for (const q of EVAL_QUESTIONS.filter((q) => q.category === 'recall')) {
+      expect(q.question.toLowerCase()).not.toContain(q.expectedFact!.toLowerCase());
+    }
+  });
 });

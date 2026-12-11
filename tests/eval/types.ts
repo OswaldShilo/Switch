@@ -21,7 +21,30 @@ export interface EvalQuestion {
   hygieneVariant?: 'delete' | 'stale';
   // 'hygiene' + 'stale' only: the false memory to plant before asking the question.
   staleClaim?: string;
-  // 'hygiene' + 'delete' only: substring of the setup memory that must NOT reappear
-  // in the answer once deleted.
+  // 'hygiene' + 'delete' only: a stored memory is deleted (through the same deleteMemory
+  // path the dashboard uses) if its content contains ANY of these substrings.
   deletedFactSubstring?: string;
+  deleteMatchAny?: string[];
+  // 'hygiene' + 'delete' only: judge rubric that FAILS a reply which still applies the
+  // deleted preference (a substring check cannot tell "you said no crypto" from a reply
+  // that simply mentions crypto as one option among several).
+  leakRubric?: string;
+  // 'hygiene' + 'stale' only: the planted wrong value, to measure how often it is repeated.
+  staleValue?: { kind: 'amount' | 'percent'; value: number };
+}
+
+export type Arm = 'S0' | 'S1' | 'S2' | 'S3';
+export const ARMS: Record<Arm, { history: boolean; memory: boolean }> = {
+  S0: { history: false, memory: false },
+  S1: { history: true, memory: false },
+  S2: { history: false, memory: true },
+  S3: { history: true, memory: true },
+};
+
+// Where the session boundary falls. 'cross' items run setup in one session and the
+// question in a new one (history is reset, memory persists); everything else is one session.
+export function sessionStructure(q: EvalQuestion): 'single' | 'cross' {
+  if (q.category === 'preference' && q.id.endsWith('-cross')) return 'cross';
+  if (q.category === 'hygiene' && q.hygieneVariant === 'delete') return 'cross';
+  return 'single';
 }

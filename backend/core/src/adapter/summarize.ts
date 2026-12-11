@@ -1,4 +1,4 @@
-import { and, between, eq, sql } from 'drizzle-orm';
+import { and, between, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { transactions } from '../db/schema.js';
 import type { ToolResult } from './types.js';
@@ -12,14 +12,22 @@ export type Metric =
   | 'mom_trend';
 
 export interface SummarizeInput {
-  accountId: string;
+  // One account, or several: when accountIds is given, every metric is aggregated over
+  // all of them (a user's spending usually spans more than one linked account).
+  accountId?: string;
+  accountIds?: string[];
   period: { from: string; to: string };
   metrics: Metric[];
 }
 
 export async function summarizeFinances(input: SummarizeInput): Promise<ToolResult<Record<string, unknown>>> {
-  const { accountId, period } = input;
-  const inPeriod = and(eq(transactions.accountId, accountId), between(transactions.txnDate, period.from, period.to));
+  const { period } = input;
+  const ids = input.accountIds ?? (input.accountId ? [input.accountId] : []);
+  if (ids.length === 0) {
+    return { ok: false, error: { code: 'NO_ACCOUNTS', message: 'summarizeFinances needs at least one account' } };
+  }
+  const inAccounts = inArray(transactions.accountId, ids);
+  const inPeriod = and(inAccounts, between(transactions.txnDate, period.from, period.to));
   const result: Record<string, unknown> = {};
 
   if (input.metrics.includes('spend_by_category')) {
@@ -65,7 +73,7 @@ export async function summarizeFinances(input: SummarizeInput): Promise<ToolResu
     result.recurringSubscriptions = await db
       .select({ merchant: transactions.merchant, amount: transactions.amount, count: sql<number>`count(*)` })
       .from(transactions)
-      .where(and(eq(transactions.accountId, accountId), eq(transactions.category, 'Subscriptions')))
+      .where(and(inAccounts, eq(transactions.category, 'Subscriptions')))
       .groupBy(transactions.merchant, transactions.amount)
       .having(sql`count(*) >= 2`);
   }
@@ -77,7 +85,7 @@ export async function summarizeFinances(input: SummarizeInput): Promise<ToolResu
         total: sql<string>`sum(${transactions.amount})`,
       })
       .from(transactions)
-      .where(and(eq(transactions.accountId, accountId), eq(transactions.direction, 'debit')))
+      .where(and(inAccounts, eq(transactions.direction, 'debit')))
       .groupBy(sql`to_char(${transactions.txnDate}::date, 'YYYY-MM')`)
       .orderBy(sql`to_char(${transactions.txnDate}::date, 'YYYY-MM')`);
   }

@@ -45,7 +45,10 @@ export const categorizeTransactionsInputSchema = z.object({
 });
 
 export const summarizeFinancesInputSchema = z.object({
-  account_id: z.string(),
+  account_id: z
+    .string()
+    .optional()
+    .describe("Omit to aggregate across all of the user's linked accounts (use this for questions about the user's overall money)"),
   period: z.object({ from: z.string(), to: z.string() }),
   metrics: z.array(
     z.enum(['spend_by_category', 'income', 'savings_rate', 'recurring_subscriptions', 'top_merchants', 'mom_trend'])

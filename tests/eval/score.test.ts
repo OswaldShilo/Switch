@@ -17,14 +17,14 @@ describe('scoreQuestionRun — recall category (no DB/LLM involved)', () => {
   };
 
   it('passes when the reply contains the expected fact', async () => {
-    const run: QuestionRun = { reply: 'You mentioned your dog Bruno earlier.', toolCalls: [] };
-    const score = await scoreQuestionRun(question, run, 'unused-account-id', 'unused-user-id');
+    const run: QuestionRun = { reply: 'You mentioned your dog Bruno earlier.', toolCalls: [], setupToolCalls: [], finalToolCalls: [], servedModels: [], invalidToolCalls: 0 };
+    const score = await scoreQuestionRun(question, run, ['unused-account-id']);
     expect(score.pass).toBe(true);
   });
 
   it('fails when the reply omits the expected fact', async () => {
-    const run: QuestionRun = { reply: "I don't see anything about that in our conversation.", toolCalls: [] };
-    const score = await scoreQuestionRun(question, run, 'unused-account-id', 'unused-user-id');
+    const run: QuestionRun = { reply: "I don't see anything about that in our conversation.", toolCalls: [], setupToolCalls: [], finalToolCalls: [], servedModels: [], invalidToolCalls: 0 };
+    const score = await scoreQuestionRun(question, run, ['unused-account-id']);
     expect(score.pass).toBe(false);
   });
 });
