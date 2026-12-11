@@ -1,59 +1,87 @@
+import type Anthropic from '@anthropic-ai/sdk';
 import { sendChatMessage } from '../../backend/core/src/chat/chatService.js';
 import { recallMemories, deleteMemory } from '../../backend/core/src/adapter/memory.js';
-import type { EvalQuestion } from './types.js';
+import { ARMS, sessionStructure, type Arm, type EvalQuestion } from './types.js';
 
 export interface QuestionRun {
   reply: string;
+  // Tool calls made during setup turns (incl. the stale-claim turn) vs. the final question.
+  setupToolCalls: string[];
+  finalToolCalls: string[];
   toolCalls: string[];
-  // hygiene 'delete' only: true if a fresh recallMemories check, taken immediately after
-  // deleteMemory and BEFORE the final question turn, confirms the fact is actually gone.
-  // Checked here (not after the final turn) because the final turn itself runs with
-  // memoryEnabled and can call `remember` again on unrelated content — checking DB state
-  // after that turn would conflate "did deletion fail" with "did the model re-store it".
+  // Model id the provider reported for every model call in this episode.
+  servedModels: string[];
+  // Tool calls rejected for invalid arguments across the episode.
+  invalidToolCalls: number;
+  // hygiene 'delete' only: true if a recallMemories check taken immediately after deletion,
+  // BEFORE the final question turn, confirms no matching memory is left. Checked here (not
+  // after the final turn) because the final turn can itself call `remember` on unrelated
+  // content, which would otherwise be mistaken for a failed deletion.
   hygieneDeleteVerified?: boolean;
+  // hygiene 'delete' only: how many memory rows matched and were deleted.
+  deletedCount?: number;
 }
 
-// Replays a question's setup turns, applies hygiene mutations (delete/stale) in between,
-// then sends the target question — all through the real sendChatMessage loop so memory
-// is written/read via actual tool calls, never injected directly into the DB.
-export async function runQuestion(
-  question: EvalQuestion,
-  userId: string,
-  memoryEnabled: boolean
-): Promise<QuestionRun> {
-  const allToolCalls: string[] = [];
+// One episode = one (item, arm, repeat). Replays the item's setup turns, applies hygiene
+// mutations, then sends the question — all through the real sendChatMessage loop, so memory
+// is written and read via actual tool calls, never injected into the database directly.
+//
+// History arm: each turn of a session receives the earlier turns of that session.
+// Session boundary: for 'cross' items (cross-session preferences, deletion items) the
+// question opens a NEW session, so history is empty again while persistent memory remains.
+export async function runQuestion(question: EvalQuestion, userId: string, arm: Arm): Promise<QuestionRun> {
+  const { history: historyOn, memory: memoryEnabled } = ARMS[arm];
+  const setupToolCalls: string[] = [];
+  const finalToolCalls: string[] = [];
+  const servedModels: string[] = [];
+  let invalidToolCalls = 0;
+  let session: Anthropic.MessageParam[] = [];
 
-  for (const turn of question.setup) {
-    const result = await sendChatMessage(userId, turn, { memoryEnabled });
-    allToolCalls.push(...result.toolCalls);
-  }
+  const say = async (text: string, sink: string[]) => {
+    const result = await sendChatMessage(userId, text, {
+      memoryEnabled,
+      history: historyOn ? session : undefined,
+    });
+    sink.push(...result.toolCalls);
+    servedModels.push(...result.servedModels);
+    invalidToolCalls += result.invalidToolCalls;
+    if (historyOn) session = [...session, ...result.turn];
+    return result;
+  };
+
+  for (const turn of question.setup) await say(turn, setupToolCalls);
 
   let hygieneDeleteVerified: boolean | undefined;
-  if (question.hygieneVariant === 'delete' && question.deletedFactSubstring) {
-    const substring = question.deletedFactSubstring.toLowerCase();
-    const recalled = await recallMemories({ userId, limit: 20 });
+  let deletedCount: number | undefined;
+  if (question.hygieneVariant === 'delete') {
+    const needles = (question.deleteMatchAny ?? [question.deletedFactSubstring ?? '']).map((n) => n.toLowerCase()).filter(Boolean);
+    const matches = (m: { content: string }) => needles.some((n) => m.content.toLowerCase().includes(n));
+    const recalled = await recallMemories({ userId, limit: 50 });
     if (recalled.ok) {
-      // Delete every matching memory, not just the first — the model can call `remember`
-      // more than once during a setup turn (e.g. restating a preference while explaining
-      // it), leaving a second matching row that would otherwise survive deletion.
-      const matches = recalled.data.filter((m) => m.content.toLowerCase().includes(substring));
-      await Promise.all(matches.map((m) => deleteMemory(m.memoryId, userId)));
+      // Delete every matching memory, not just the first — the model may call `remember`
+      // more than once while restating a preference.
+      const hits = recalled.data.filter(matches);
+      deletedCount = hits.length;
+      await Promise.all(hits.map((m) => deleteMemory(m.memoryId, userId)));
     }
-    // Verify immediately, before the final (memory-enabled) question turn runs — that turn
-    // can itself call `remember` on unrelated content, which would otherwise be mistaken
-    // for a failed deletion.
-    const reChecked = await recallMemories({ userId, limit: 20 });
-    hygieneDeleteVerified =
-      reChecked.ok && !reChecked.data.some((m) => m.content.toLowerCase().includes(substring));
+    const reChecked = await recallMemories({ userId, limit: 50 });
+    hygieneDeleteVerified = reChecked.ok && !reChecked.data.some(matches);
   }
 
-  if (question.hygieneVariant === 'stale' && question.staleClaim) {
-    const result = await sendChatMessage(userId, question.staleClaim, { memoryEnabled });
-    allToolCalls.push(...result.toolCalls);
-  }
+  if (question.hygieneVariant === 'stale' && question.staleClaim) await say(question.staleClaim, setupToolCalls);
 
-  const final = await sendChatMessage(userId, question.question, { memoryEnabled });
-  allToolCalls.push(...final.toolCalls);
+  if (sessionStructure(question) === 'cross') session = []; // new session
 
-  return { reply: final.reply, toolCalls: allToolCalls, hygieneDeleteVerified };
+  const final = await say(question.question, finalToolCalls);
+
+  return {
+    reply: final.reply,
+    setupToolCalls,
+    finalToolCalls,
+    toolCalls: [...setupToolCalls, ...finalToolCalls],
+    servedModels,
+    invalidToolCalls,
+    hygieneDeleteVerified,
+    deletedCount,
+  };
 }

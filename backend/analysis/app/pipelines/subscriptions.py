@@ -9,13 +9,34 @@ from sqlalchemy.dialects.postgresql import insert
 from app.models.source import Transaction, Account
 from app.models.outputs import SubscriptionDetection
 
+# Categories that can be statistically regular (fixed weekly ATM withdrawal, routine
+# grocery run, same-amount monthly rent) but are never consumer "subscriptions" in the
+# sense a user means when they look at this page. The amount/interval-regularity checks
+# below were flagging exactly these — e.g. a ₹3,000 weekly ATM withdrawal passes the
+# statistical test perfectly even though no one would call that a subscription. Category
+# is the correct signal here, not stricter statistics: a real subscription detector needs
+# both "is this regular" (the math) and "is this the kind of thing that IS a subscription"
+# (this list). Transactions with no category yet (categorize_transactions hasn't run) are
+# still allowed through — None isn't in this set — rather than silently hidden.
+EXCLUDED_CATEGORIES = {
+    "Cash Withdrawal",
+    "Transfers",
+    "Food Delivery",
+    "Groceries",
+    "Transport",
+    "Shopping",
+    "Rent",
+    "Income",
+}
+
 def detect_subscriptions(
     db: Session,
     account_id: Optional[uuid.UUID] = None
 ) -> List[Dict[str, Any]]:
     """
     Detect recurring subscription charges from debit transactions.
-    Groups by (account_id, merchant) and checks for regular cadence and consistent amounts.
+    Groups by (account_id, merchant) and checks for regular cadence and consistent amounts,
+    restricted to categories that are plausibly subscriptions in the first place.
     """
     query = db.query(
         Transaction.id,
@@ -23,7 +44,8 @@ def detect_subscriptions(
         Transaction.txn_date,
         Transaction.amount,
         Transaction.direction,
-        Transaction.merchant
+        Transaction.merchant,
+        Transaction.category,
     ).filter(
         Transaction.direction == "debit",
         Transaction.merchant.isnot(None),
@@ -34,7 +56,20 @@ def detect_subscriptions(
         query = query.filter(Transaction.account_id == account_id)
 
     records = query.all()
+    records = [r for r in records if r.category not in EXCLUDED_CATEGORIES]
+
+    # Clear this account's existing detections before writing fresh ones. The loop below
+    # only upserts merchants that qualify THIS run — a merchant detected in a prior run
+    # (e.g. before the category filter above existed, or because its transactions have
+    # since changed) but not this one would otherwise be left behind forever, since upsert
+    # never removes rows for things it no longer finds. Mirrors anomalies.py's pattern.
+    delete_q = db.query(SubscriptionDetection)
+    if account_id is not None:
+        delete_q = delete_q.filter(SubscriptionDetection.account_id == account_id)
+    delete_q.delete(synchronize_session=False)
+
     if not records:
+        db.commit()
         return []
 
     df = pd.DataFrame([
@@ -75,14 +110,16 @@ def detect_subscriptions(
         median_interval = float(np.median(intervals))
         std_interval = float(np.std(intervals, ddof=1))
 
-        # Detect cadence
+        # Detect cadence. Weekly/bi-weekly are deliberately excluded here — a regular
+        # weekly ATM withdrawal or food-delivery habit passes the amount/interval
+        # statistics just as cleanly as a real subscription does, and category alone
+        # isn't a reliable second signal (categorize_transactions may not have run yet,
+        # or may fall back to "Other" for merchants it can't match). Requiring at least
+        # a monthly cadence is a category-independent way to keep habits like Swiggy,
+        # Uber, or a weekly ATM run out of a list that's meant to mean "subscription".
         cadence_days = None
         if 25 <= median_interval <= 35:
             cadence_days = 30  # Monthly
-        elif 6 <= median_interval <= 8:
-            cadence_days = 7   # Weekly
-        elif 12 <= median_interval <= 16:
-            cadence_days = 14  # Bi-weekly
         elif 80 <= median_interval <= 100:
             cadence_days = 90  # Quarterly
         elif 350 <= median_interval <= 380:

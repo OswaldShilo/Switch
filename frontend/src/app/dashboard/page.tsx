@@ -48,8 +48,8 @@ export default async function OverviewPage() {
       `/api/accounts/${account.accountId}/summary?metrics=income,savings_rate,mom_trend&from=${from}&to=${to}`,
       accessToken
     ),
-    fetchAnomalies(account.accountId),
-    fetchForecasts(account.accountId),
+    fetchAnomalies(account.accountId, accessToken),
+    fetchForecasts(account.accountId, accessToken),
   ]);
 
   const income = summary.income as string | undefined;
@@ -66,7 +66,7 @@ export default async function OverviewPage() {
             {account.bank} · {account.maskedNumber}
           </p>
         </div>
-        <RunAnalysisButton accountId={account.accountId} />
+        <RunAnalysisButton accountId={account.accountId} accessToken={accessToken} />
       </div>
 
       {/* ML Anomaly Alerts Banner */}

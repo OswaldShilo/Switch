@@ -35,16 +35,15 @@ export function ForecastCard({ forecasts }: { forecasts: ForecastItem[] }) {
   const modelName = items[0]?.model_name || 'AutoETS';
 
   return (
-    <Card className="border-indigo-500/20 bg-indigo-500/5">
+    <Card className="border-brand/20 bg-brand-subtle/60">
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-lg">🔮</span>
-            <CardTitle className="text-base font-medium text-indigo-950 dark:text-indigo-200">
+            <CardTitle className="text-base font-medium text-brand-dark">
               3-Month Financial Forecast
             </CardTitle>
           </div>
-          <Badge variant="outline" className="text-xs text-indigo-700 dark:text-indigo-300 border-indigo-400/40">
+          <Badge variant="outline" className="text-xs text-brand-dark border-brand/40">
             Model: {modelName}
           </Badge>
         </div>
@@ -60,7 +59,7 @@ export function ForecastCard({ forecasts }: { forecasts: ForecastItem[] }) {
               >
                 <div className="flex items-center justify-between border-b pb-2">
                   <span className="font-semibold text-foreground text-sm">{formatMonth(f.target_month)}</span>
-                  <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                  <span className="text-xs text-brand-dark font-medium">
                     {savingsPct}% Savings
                   </span>
                 </div>
@@ -79,7 +78,7 @@ export function ForecastCard({ forecasts }: { forecasts: ForecastItem[] }) {
                 {/* Visual savings bar */}
                 <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
                   <div
-                    className="bg-emerald-500 h-full rounded-full transition-all"
+                    className="bg-brand h-full rounded-full transition-all"
                     style={{ width: `${Math.min(100, Math.max(0, savingsPct))}%` }}
                   />
                 </div>

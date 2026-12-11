@@ -8,5 +8,13 @@ class Settings(BaseSettings):
     OPENROUTER_API_KEY: Optional[str] = None
     PORT: int = 8000
     HOST: str = "0.0.0.0"
+    # Shared secret that only backend/core sends (see backend/core/src/rest/analysis.ts).
+    # This service previously allowed any origin with no auth at all — anyone who knew
+    # an account UUID could read its subscriptions/anomalies/forecasts directly, since
+    # account IDs are not secrets. backend/core already owns the real auth (Supabase
+    # session + account-ownership check); this key just ensures only that proxy, not a
+    # browser or anything else, can reach this service directly.
+    INTERNAL_SERVICE_KEY: Optional[str] = None
+    CORE_SERVICE_ORIGIN: str = "http://localhost:3001"
 
 settings = Settings()

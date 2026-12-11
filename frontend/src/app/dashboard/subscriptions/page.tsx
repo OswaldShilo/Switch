@@ -25,6 +25,30 @@ function formatDate(dateStr: string | null): string {
   }
 }
 
+// The ML pipeline only ever emits cadence_days of 30/90/365 (see
+// backend/analysis/app/pipelines/subscriptions.py) — anything shorter is deliberately
+// excluded there, not just unlabeled here.
+function cadenceLabel(cadenceDays: number | undefined): string {
+  switch (cadenceDays) {
+    case 30:
+      return 'Monthly';
+    case 90:
+      return 'Quarterly';
+    case 365:
+      return 'Annual';
+    default:
+      return '—';
+  }
+}
+
+// Annualizing by a flat ×12 is only correct for a monthly cadence — a quarterly
+// charge costs typical_amount × 4/year, not × 12. 365/cadence_days gives the real
+// number of charges per year for whatever cadence was actually detected.
+function annualCost(typicalAmount: number, cadenceDays: number | undefined): number | null {
+  if (!cadenceDays) return null;
+  return typicalAmount * (365 / cadenceDays);
+}
+
 export default async function SubscriptionsPage() {
   const accessToken = await getAccessToken();
   const account = await getFirstAccount(accessToken);
@@ -39,7 +63,7 @@ export default async function SubscriptionsPage() {
       `/api/accounts/${account.accountId}/summary?metrics=recurring_subscriptions`,
       accessToken
     ),
-    fetchSubscriptions(account.accountId),
+    fetchSubscriptions(account.accountId, accessToken),
   ]);
 
   const recurring =
@@ -57,14 +81,14 @@ export default async function SubscriptionsPage() {
             {account.bank} · {account.maskedNumber}
           </p>
         </div>
-        <RunAnalysisButton accountId={account.accountId} />
+        <RunAnalysisButton accountId={account.accountId} accessToken={accessToken} />
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle>Recurring Subscriptions</CardTitle>
-            <Badge variant="outline" className="text-xs text-indigo-700 dark:text-indigo-300 border-indigo-400/30">
+            <Badge variant="outline" className="text-xs text-brand-dark border-brand/30">
               ML Cadence & Interval Model
             </Badge>
           </div>
@@ -79,7 +103,7 @@ export default async function SubscriptionsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Merchant</TableHead>
-                  <TableHead>Monthly Amount</TableHead>
+                  <TableHead>Amount per charge</TableHead>
                   <TableHead>Cadence</TableHead>
                   <TableHead>Occurrences</TableHead>
                   <TableHead>Annual Cost</TableHead>
@@ -93,30 +117,39 @@ export default async function SubscriptionsPage() {
                   const merchantName = (item.merchant ?? 'Unknown').toLowerCase();
                   const ml = mlMap.get(merchantName);
 
-                  const monthly = Number(item.typical_amount ?? item.amount ?? 0);
+                  const amount = Number(item.typical_amount ?? item.amount ?? 0);
                   const count = item.occurrence_count ?? item.count ?? 0;
-                  const cadence = ml?.cadence_days ? `${ml.cadence_days} days` : 'Monthly';
-                  const confidencePct = ml?.confidence ? Math.round(ml.confidence * 100) : 90;
+                  // Only the ML pipeline computes a real cadence/confidence/next-charge date.
+                  // When this row only has the non-ML `recurring` fallback (no `ml` match),
+                  // we don't actually know any of these — show them as unknown rather than
+                  // a guessed 90%/Monthly that looks like a real measurement.
+                  const cadence = cadenceLabel(ml?.cadence_days);
+                  const confidencePct = ml?.confidence ? Math.round(ml.confidence * 100) : null;
                   const nextExpected = ml?.next_expected ? formatDate(ml.next_expected) : '—';
+                  const annual = annualCost(amount, ml?.cadence_days);
 
                   return (
                     <TableRow key={merchantName}>
                       <TableCell className="capitalize font-medium">{merchantName}</TableCell>
-                      <TableCell>{formatInr(monthly)}</TableCell>
+                      <TableCell>{formatInr(amount)}</TableCell>
                       <TableCell className="text-muted-foreground text-xs">{cadence}</TableCell>
                       <TableCell>{count}</TableCell>
-                      <TableCell>{formatInr(monthly * 12)}</TableCell>
+                      <TableCell>{annual !== null ? formatInr(annual) : '—'}</TableCell>
                       <TableCell>
-                        <Badge
-                          variant="secondary"
-                          className={
-                            confidencePct >= 90
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
-                          }
-                        >
-                          {confidencePct}%
-                        </Badge>
+                        {confidencePct !== null ? (
+                          <Badge
+                            variant="secondary"
+                            className={
+                              confidencePct >= 90
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                            }
+                          >
+                            {confidencePct}%
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{nextExpected}</TableCell>
                     </TableRow>

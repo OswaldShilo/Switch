@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { getSupabaseServerClient } from '@/lib/supabaseServer';
+import { getSessionEmail } from '@/lib/dashboardData';
+import { DashboardNav } from '@/components/DashboardNav';
 
 const NAV_LINKS = [
   { href: '/dashboard', label: 'Overview' },
@@ -13,27 +14,25 @@ const NAV_LINKS = [
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // middleware.ts already redirects unauthenticated requests to /login before
   // this layout ever renders; this is just for showing the signed-in email.
-  const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getSessionEmail() shares its Supabase call with getAccessToken() (via
+  // React's cache()) rather than making a second one for this request.
+  const email = await getSessionEmail();
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <span className="text-lg font-semibold">Switch</span>
-          <nav className="flex gap-6 text-sm">
-            {NAV_LINKS.map((link) => (
-              <Link key={link.href} href={link.href} className="text-muted-foreground hover:text-foreground">
-                {link.label}
-              </Link>
-            ))}
-          </nav>
-          {user?.email && <span className="text-sm text-muted-foreground">{user.email}</span>}
+    <div className="min-h-screen bg-city-canvas">
+      <header className="w-full sticky top-0 z-40 bg-city-canvas/90 backdrop-blur-md border-b border-city-border">
+        <div className="max-w-5xl mx-auto flex items-center justify-between px-4 sm:px-8 py-3">
+          <Link href="/" className="flex items-center gap-2 shrink-0">
+            <div className="w-6 h-6 bg-city-dark rounded flex items-center justify-center shadow-pixel-sm">
+              <span className="text-brand text-xs font-bold">S</span>
+            </div>
+            <span className="font-bold tracking-tight text-lg text-foreground">Switch</span>
+          </Link>
+          <DashboardNav links={NAV_LINKS} />
+          {email && <span className="text-sm text-muted-foreground truncate max-w-[160px] sm:max-w-none">{email}</span>}
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 sm:px-8 py-8">{children}</main>
     </div>
   );
 }

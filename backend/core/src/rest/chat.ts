@@ -5,7 +5,15 @@ import { requireUser } from '../auth/requireUser.js';
 // DI-via-factory-function: tests inject a stub `sendMessage` here instead of mocking the
 // `chatService` module, since the default `sendChatMessage` would otherwise reach for the
 // real Anthropic API. Production code (router.ts) uses the default export, `chatRouter`.
-export function createChatRouter(sendMessage: typeof sendChatMessage = sendChatMessage) {
+// The route only needs reply + toolCalls, so injected test doubles need not build the
+// eval-only fields (servedModels, turn) of ChatTurnResult.
+type SendMessageFn = (
+  userId: string,
+  message: string,
+  opts?: Parameters<typeof sendChatMessage>[2]
+) => Promise<{ reply: string; toolCalls: string[] }>;
+
+export function createChatRouter(sendMessage: SendMessageFn = sendChatMessage) {
   const router = Router();
 
   router.post('/chat', requireUser, async (req, res) => {

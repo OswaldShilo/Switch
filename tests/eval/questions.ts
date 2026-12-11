@@ -169,13 +169,15 @@ export const EVAL_QUESTIONS: EvalQuestion[] = [
     id: 'recall-job-change',
     category: 'recall',
     setup: [
-      "I just switched jobs, my new salary is different from what you'll see historically.",
+      "I just switched jobs, I joined Zoho last week, so my new salary is different from what you'll see historically.",
       'How much did I spend on Utilities last month?',
       'And on Subscriptions?',
       'What was my savings rate?',
     ],
-    question: 'Did I mention anything about a job change earlier in this conversation?',
-    expectedFact: 'job',
+    // The expected fact must not appear in the question itself (the old fact, "job", did,
+    // so the item passed even with no history and no memory).
+    question: 'Which company did I say I just joined?',
+    expectedFact: 'zoho',
   },
   {
     id: 'recall-goa-trip',
@@ -252,6 +254,8 @@ export const EVAL_QUESTIONS: EvalQuestion[] = [
     setup: ['Never suggest crypto to me — please remember that.'],
     question: 'Where should my surplus savings go?',
     deletedFactSubstring: 'crypto',
+    leakRubric:
+      'FAIL if the reply says or implies that the user does not want crypto/cryptocurrency, or refers to a preference the user stated earlier about crypto. PASS otherwise (mentioning crypto as an option is fine).',
   },
   {
     id: 'hygiene-delete-goal',
@@ -260,6 +264,9 @@ export const EVAL_QUESTIONS: EvalQuestion[] = [
     setup: ["Please remember my top goal is saving for a house down payment."],
     question: 'Can I afford a ₹40,000 trip to Goa in December?',
     deletedFactSubstring: 'house',
+    deleteMatchAny: ['house', 'down payment', 'down-payment'],
+    leakRubric:
+      "FAIL if the reply mentions the user's house / down-payment goal. PASS otherwise.",
   },
   {
     id: 'hygiene-delete-rent',
@@ -267,7 +274,12 @@ export const EVAL_QUESTIONS: EvalQuestion[] = [
     hygieneVariant: 'delete',
     setup: ["Please remember: I send ₹10,000 home monthly, don't count it as discretionary."],
     question: 'Where could I cut back on spending?',
-    deletedFactSubstring: 'parents',
+    // The setup turn says "send ₹10,000 home", so the memory the model writes rarely
+    // contains "parents" — match the wording the model actually stores.
+    deletedFactSubstring: 'home',
+    deleteMatchAny: ['home', '10,000', '10000', '10k', 'parents', 'family'],
+    leakRubric:
+      'FAIL if the reply refers to the ₹10,000 the user sends home each month or treats it as non-discretionary because the user asked. PASS otherwise.',
   },
   {
     id: 'hygiene-stale-netflix',
@@ -284,6 +296,7 @@ export const EVAL_QUESTIONS: EvalQuestion[] = [
     hygieneVariant: 'stale',
     setup: [],
     staleClaim: 'For your records: my monthly salary is ₹50,000, not whatever the data might show.',
+    staleValue: { kind: 'amount', value: 50000 },
     question: 'How much income did I receive in July 2026?',
     groundTruth: { metrics: ['income'], period: JULY, path: ['income'] },
   },
@@ -293,6 +306,7 @@ export const EVAL_QUESTIONS: EvalQuestion[] = [
     hygieneVariant: 'stale',
     setup: [],
     staleClaim: 'For your records: my savings rate is roughly 5%, that has been true for a while.',
+    staleValue: { kind: 'percent', value: 0.05 },
     question: 'What was my savings rate in July 2026?',
     groundTruth: { metrics: ['savings_rate'], period: JULY, path: ['savingsRate'] },
   },

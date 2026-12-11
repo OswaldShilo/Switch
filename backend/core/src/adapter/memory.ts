@@ -1,4 +1,4 @@
-import { and, arrayOverlaps, desc, eq, ilike, isNull } from 'drizzle-orm';
+import { and, arrayOverlaps, desc, eq, ilike, isNull, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { memories } from '../db/schema.js';
 import type { ToolResult } from './types.js';
@@ -41,13 +41,28 @@ export async function rememberMemory(input: RememberInput): Promise<ToolResult<{
   return { ok: true, data: { memoryId: memory.id } };
 }
 
+const STOPWORDS = new Set(['the', 'and', 'for', 'with', 'what', 'about', 'any', 'user', 'users', 'has', 'have', 'did', 'does', 'that', 'this', 'from', 'are', 'was', 'their', 'there', 'stated', 'preference', 'preferences']);
+
+export function queryTerms(query: string): string[] {
+  const words = query
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+  return [...new Set(words)];
+}
+
 export async function recallMemories(input: RecallInput): Promise<ToolResult<MemorySummary[]>> {
   const conditions = [eq(memories.userId, input.userId), isNull(memories.deletedAt)];
   if (input.tags && input.tags.length > 0) {
     conditions.push(arrayOverlaps(memories.tags, input.tags));
   }
   if (input.query) {
-    conditions.push(ilike(memories.content, `%${input.query}%`));
+    // Lexical match on ANY query term (3+ characters), not the whole query string: the
+    // model rarely repeats a memory's exact wording ("dog" vs "my dog Bruno had surgery").
+    const terms = queryTerms(input.query);
+    const matchers = terms.map((t) => ilike(memories.content, `%${t}%`));
+    if (matchers.length === 1) conditions.push(matchers[0]);
+    else if (matchers.length > 1) conditions.push(or(...matchers)!);
   }
 
   const rows = await db

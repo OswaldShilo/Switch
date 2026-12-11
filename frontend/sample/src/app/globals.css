@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #88b67c;
+  --color-brand-light: #a3ca99;
+  --color-brand-dark: #3e6836;
+  --color-brand-mint: #e4f4e0;
+  --color-brand-subtle: #f0f8ee;
+  --color-city-canvas: #fbfbfd;
+  --color-city-border: #e5e7eb;
+  --color-city-dark: #111827;
+
+  --font-sans: var(--font-geist-sans), "Inter", -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), "JetBrains Mono", monospace;
+
+  --shadow-pixel: 4px 4px 0px 0px rgba(17, 24, 39, 0.9);
+  --shadow-pixel-sm: 2px 2px 0px 0px rgba(17, 24, 39, 0.9);
+  --shadow-pixel-brand: 3px 3px 0px 0px #3e6836;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+}
+
+.bg-pixel-checker {
+  background-size: 16px 16px;
+  background-image: linear-gradient(45deg, #f3f4f6 25%, transparent 25%), linear-gradient(-45deg, #f3f4f6 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #f3f4f6 75%), linear-gradient(-45deg, transparent 75%, #f3f4f6 75%);
+}
+
+.bg-pixel-grid {
+  background-size: 24px 24px;
+  background-image: radial-gradient(circle, #d1d5db 1px, transparent 1px);
+}
+
+@keyframes pixelBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.animate-bob {
+  animation: pixelBob 1.8s steps(4, jump-none) infinite;
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 22s linear infinite;
+  display: inline-block;
+}
+
+body {
+  background: var(--color-city-canvas);
+  color: var(--color-city-dark);
+}

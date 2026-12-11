@@ -1,11 +1,12 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
+import { ZodError } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { db } from '../db/client.js';
 import { chatMessages } from '../db/schema.js';
 import { OPENROUTER_MODELS } from '../llm/models.js';
 import { CHAT_TOOLS } from './toolRegistry.js';
-import { SYSTEM_PROMPT, SYSTEM_PROMPT_NO_MEMORY } from './systemPrompt.js';
+import { buildSystemPrompt } from './systemPrompt.js';
 
 const MEMORY_TOOL_NAMES = new Set(['remember', 'recall']);
 
@@ -23,7 +24,7 @@ export type AskClaudeFn = (params: {
 export const askClaudeWithOpenRouter: AskClaudeFn = async ({ system, messages, tools }) => {
   const client = new OpenAI({
     apiKey: process.env.OPEN_ROUTER_API_KEY,
-    baseURL: 'https://openrouter.ai/api/v1',
+    baseURL: process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
   });
 
   const openAiMessages: OpenAI.Chat.ChatCompletionMessageParam[] = [{ role: 'system', content: system }];
@@ -73,14 +74,20 @@ export const askClaudeWithOpenRouter: AskClaudeFn = async ({ system, messages, t
     },
   }));
 
+  // Evaluation runs set LLM_STRICT_MODEL=1 so that only OPENROUTER_MODELS[0] may answer
+  // (no silent fallback to another model mid-run) and LLM_TEMPERATURE=0. The served model
+  // id is returned on every call either way, so a run can verify what actually answered.
+  const strict = process.env.LLM_STRICT_MODEL === '1';
+  const temperature = process.env.LLM_TEMPERATURE !== undefined ? Number(process.env.LLM_TEMPERATURE) : undefined;
   const completion = await client.chat.completions.create({
-    model: OPENROUTER_MODELS[0],
+    model: process.env.CHAT_MODEL ?? OPENROUTER_MODELS[0],
     max_tokens: 1024,
     messages: openAiMessages,
     tools: openAiTools,
+    ...(temperature !== undefined ? { temperature } : {}),
     // @ts-expect-error extra_body is OpenRouter's extension for model fallbacks, not part
     // of the openai package's typed request shape — see backend/core/src/llm/models.ts.
-    extra_body: { models: OPENROUTER_MODELS },
+    extra_body: strict ? undefined : { models: OPENROUTER_MODELS },
   });
 
   const choice = completion.choices[0].message;
@@ -94,7 +101,7 @@ export const askClaudeWithOpenRouter: AskClaudeFn = async ({ system, messages, t
       type: 'tool_use',
       id: call.id,
       name: call.function.name,
-      input: JSON.parse(call.function.arguments || '{}'),
+      input: parseToolArguments(call.function.arguments),
     });
   }
 
@@ -115,14 +122,86 @@ export const askClaudeWithOpenRouter: AskClaudeFn = async ({ system, messages, t
 
 const MAX_ROUNDS = 5;
 
+// Malformed JSON from the model must not crash the turn: it is passed on as a marker the
+// tool loop turns into an INVALID_ARGUMENTS tool error the model can correct.
+const INVALID_JSON = '__invalid_json__';
+function parseToolArguments(raw: string | undefined): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : { [INVALID_JSON]: raw };
+  } catch {
+    return { [INVALID_JSON]: raw };
+  }
+}
+
+// node-postgres puts the SQLSTATE on the error; drizzle may wrap it in `cause`.
+function pgErrorCode(err: unknown): string | undefined {
+  const e = err as { code?: unknown; cause?: { code?: unknown } } | null;
+  const code = e?.code ?? e?.cause?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+function pgErrorMessage(err: unknown): string {
+  const e = err as { message?: string; cause?: { message?: string } } | null;
+  return (e?.cause?.message ?? e?.message ?? 'invalid value').slice(0, 160);
+}
+
+// Runs a tool and turns argument problems into an ordinary tool error. The tool boundary
+// stays strict (nothing is coerced or guessed); the model just gets a readable error back
+// and can retry within the round limit, as it would on any other failed tool call.
+async function runTool(
+  tool: (typeof CHAT_TOOLS)[number] | undefined,
+  name: string,
+  userId: string,
+  input: unknown
+): Promise<{ ok: true; data: unknown } | { ok: false; error: { code: string; message: string } }> {
+  if (!tool) return { ok: false, error: { code: 'UNKNOWN_TOOL', message: name } };
+  if (input && typeof input === 'object' && INVALID_JSON in input) {
+    return { ok: false, error: { code: 'INVALID_ARGUMENTS', message: 'Tool arguments were not valid JSON.' } };
+  }
+  try {
+    return (await tool.handler(userId, input)) as { ok: true; data: unknown } | { ok: false; error: { code: string; message: string } };
+  } catch (err) {
+    if (err instanceof ZodError) {
+      const message = err.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
+      return { ok: false, error: { code: 'INVALID_ARGUMENTS', message } };
+    }
+    // A well-typed string can still be an impossible value: "None" as an account id, "July
+    // 2026" as a date. Postgres rejects those with a class-22 "data exception" (22P02 invalid
+    // text representation, 22007 invalid datetime format, ...). Treat them like schema errors.
+    const code = pgErrorCode(err);
+    if (code && code.startsWith('22')) {
+      return {
+        ok: false,
+        error: { code: 'INVALID_ARGUMENTS', message: `An argument has an invalid value (${pgErrorMessage(err)}). Use ids returned by earlier tool calls and dates as YYYY-MM-DD.` },
+      };
+    }
+    throw err;
+  }
+}
+
+export interface ChatTurnResult {
+  reply: string;
+  toolCalls: string[];
+  // Model id reported by the provider for every model call made during this turn.
+  servedModels: string[];
+  // Tool calls rejected because their arguments failed schema validation (returned to the
+  // model as INVALID_ARGUMENTS errors, not executed).
+  invalidToolCalls: number;
+  // This turn as plain text, ready to append to `history` for the next turn of the same
+  // session (tool calls/results are not carried over, only what the user saw).
+  turn: Anthropic.MessageParam[];
+}
+
 export async function sendChatMessage(
   userId: string,
   message: string,
-  opts: { askClaude?: AskClaudeFn; memoryEnabled?: boolean } = {}
-): Promise<{ reply: string; toolCalls: string[] }> {
+  // history: earlier turns of the CURRENT session (user/assistant text). Omit it for a
+  // stateless turn — that is the "no history" arm of the evaluation.
+  opts: { askClaude?: AskClaudeFn; memoryEnabled?: boolean; history?: Anthropic.MessageParam[] } = {}
+): Promise<ChatTurnResult> {
   const askClaude = opts.askClaude ?? askClaudeWithOpenRouter;
   const memoryEnabled = opts.memoryEnabled ?? true;
-  const systemPrompt = memoryEnabled ? SYSTEM_PROMPT : SYSTEM_PROMPT_NO_MEMORY;
+  const systemPrompt = buildSystemPrompt(new Date(), memoryEnabled);
   const chatTools = memoryEnabled ? CHAT_TOOLS : CHAT_TOOLS.filter((t) => !MEMORY_TOOL_NAMES.has(t.name));
   const tools: Anthropic.Tool[] = chatTools.map((t) => ({
     name: t.name,
@@ -134,11 +213,24 @@ export async function sendChatMessage(
 
   await db.insert(chatMessages).values({ userId, role: 'user', content: message });
 
-  const history: Anthropic.MessageParam[] = [{ role: 'user', content: message }];
+  const history: Anthropic.MessageParam[] = [...(opts.history ?? []), { role: 'user', content: message }];
   const toolCalls: string[] = [];
+  const servedModels: string[] = [];
+  let invalidToolCalls = 0;
+  const done = (reply: string): ChatTurnResult => ({
+    reply,
+    toolCalls,
+    servedModels,
+    invalidToolCalls,
+    turn: [
+      { role: 'user', content: message },
+      { role: 'assistant', content: reply || '(no reply)' },
+    ],
+  });
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const response = await askClaude({ system: systemPrompt, messages: history, tools });
+    servedModels.push(response.model);
     const textParts = response.content.filter((b): b is Anthropic.TextBlock => b.type === 'text');
     const toolUses = response.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
 
@@ -150,16 +242,15 @@ export async function sendChatMessage(
         content: reply,
         toolCallsJson: toolCalls,
       });
-      return { reply, toolCalls };
+      return done(reply);
     }
 
     history.push({ role: 'assistant', content: response.content });
     const toolResults: Anthropic.ToolResultBlockParam[] = [];
     for (const use of toolUses) {
       const tool = chatTools.find((t) => t.name === use.name);
-      const result = tool
-        ? await tool.handler(userId, use.input)
-        : { ok: false as const, error: { code: 'UNKNOWN_TOOL', message: use.name } };
+      const result = await runTool(tool, use.name, userId, use.input);
+      if (!result.ok && result.error.code === 'INVALID_ARGUMENTS') invalidToolCalls++;
       toolCalls.push(use.name);
       toolResults.push({
         type: 'tool_result',
@@ -173,5 +264,5 @@ export async function sendChatMessage(
 
   const reply = "I wasn't able to finish that within the allotted tool-call budget — try rephrasing.";
   await db.insert(chatMessages).values({ userId, role: 'assistant', content: reply, toolCallsJson: toolCalls });
-  return { reply, toolCalls };
+  return done(reply);
 }

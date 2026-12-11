@@ -105,6 +105,13 @@ def detect_anomalies(
     # -------------------------------------------------------------
     # 3. Individual Transaction Anomalies (per merchant/category)
     # -------------------------------------------------------------
+    # Several near-identical charges at the same merchant in the same month (e.g. three
+    # separate ₹1,199 Amazon purchases) each clear the z-score test independently, which
+    # used to produce three near-duplicate alerts for what reads as one event to a user.
+    # Keyed dict keeps only the highest-scoring transaction per (merchant, amount, month)
+    # and folds the rest into its count instead of emitting a separate row for each.
+    merchant_anomalies: Dict[tuple, Dict[str, Any]] = {}
+
     for (acc_id, merchant), m_group in df[df["merchant"] != ""].groupby(["account_id", "merchant"]):
         if len(m_group) < 4:
             continue
@@ -121,20 +128,44 @@ def detect_anomalies(
             z = (amt - mean_amt) / std_amt
 
             if z >= 2.0:
-                severity = "high" if z > 3.0 else ("medium" if z > 2.3 else "low")
-                reason = (
-                    f"Unusually high transaction of ₹{amt:,.2f} at {merchant} "
-                    f"(+{z:.1f}σ above merchant average of ₹{mean_amt:,.2f})"
-                )
-                anomalies.append({
+                key = (acc_id, merchant, round(amt, 2), row["month"])
+                existing = merchant_anomalies.get(key)
+                if existing is not None:
+                    existing["dup_count"] += 1
+                    if z > existing["score"]:
+                        existing["transaction_id"] = row["id"]
+                        existing["score"] = z
+                    continue
+
+                merchant_anomalies[key] = {
                     "account_id": acc_id,
                     "transaction_id": row["id"],
                     "category": row["category"],
                     "month": row["month"],
-                    "severity": severity,
-                    "score": round(z, 2),
-                    "reason": reason,
-                })
+                    "merchant": merchant,
+                    "amount": amt,
+                    "mean_amount": mean_amt,
+                    "score": z,
+                    "dup_count": 1,
+                }
+
+    for a in merchant_anomalies.values():
+        z = a["score"]
+        severity = "high" if z > 3.0 else ("medium" if z > 2.3 else "low")
+        occurrence_note = f" ({a['dup_count']} occurrences this month)" if a["dup_count"] > 1 else ""
+        reason = (
+            f"Unusually high transaction of ₹{a['amount']:,.2f} at {a['merchant']} "
+            f"(+{z:.1f}σ above merchant average of ₹{a['mean_amount']:,.2f}){occurrence_note}"
+        )
+        anomalies.append({
+            "account_id": a["account_id"],
+            "transaction_id": a["transaction_id"],
+            "category": a["category"],
+            "month": a["month"],
+            "severity": severity,
+            "score": round(z, 2),
+            "reason": reason,
+        })
 
     # -------------------------------------------------------------
     # 4. Persist to anomaly_flags

@@ -2,6 +2,11 @@ import { createBrowserClient } from '@supabase/ssr';
 
 export function getSupabaseBrowserClient() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    // Cast through the real client's return type (not a bare `as any`) so this branch
+    // doesn't collapse the function's whole inferred return type to `any` — that was
+    // silently erasing type-checking on every `getSupabaseBrowserClient().auth.*` call
+    // site (e.g. src/app/login/page.tsx's `getSession().then(({ data: { session } })`),
+    // which only surfaces as a build failure once something actually runs `next build`.
     return {
       auth: {
         getSession: async () => ({
@@ -28,7 +33,7 @@ export function getSupabaseBrowserClient() {
         }),
         signOut: async () => ({ error: null }),
       },
-    } as any;
+    } as unknown as ReturnType<typeof createBrowserClient>;
   }
 
   return createBrowserClient(

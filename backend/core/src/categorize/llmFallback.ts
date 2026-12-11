@@ -20,7 +20,7 @@ export type ClassifyBatchFn = (txns: UncategorizedTxn[]) => Promise<LlmCategoriz
 export const classifyBatchWithClaude: ClassifyBatchFn = async (txns) => {
   const client = new OpenAI({
     apiKey: process.env.OPEN_ROUTER_API_KEY,
-    baseURL: 'https://openrouter.ai/api/v1',
+    baseURL: process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
   });
   const completion = await client.chat.completions.create({
     model: OPENROUTER_MODELS[0],

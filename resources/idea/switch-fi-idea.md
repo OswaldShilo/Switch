@@ -104,6 +104,33 @@ tool-calling path.
 
 ---
 
+## UX gaps flagged (not yet built)
+
+- **Login and consent are still two separate steps/pages** (`/login` then
+  `/dashboard/connect`), not the combined onboarding step this doc specifies
+  in step 2 of "The Flow" above.
+- **No UI toggle for `memoryEnabled`.** The chat pipeline already supports
+  it end-to-end (`sendChatMessage`'s `memoryEnabled` option, wired through
+  `POST /api/chat`'s `memory_enabled` body field) — but the only way to flip
+  it today is a raw REST field, there's no control on the `/dashboard/chat`
+  page. Not required for the paper (the eval harness drives it directly,
+  bypassing the UI entirely), but if a judge or demo audience ever asks to
+  *see* memory on/off live rather than read it from a results table, there's
+  currently nothing to click. Draft UI concept:
+  - A small pill/switch in the chat page header, next to the chat title:
+    `Memory: On / Off`, defaulting to On.
+  - Flipping it takes effect on the *next* message sent (not mid-conversation
+    — avoids ambiguity about which turns had memory available).
+  - When Off, show a one-line inline notice above the input ("Memory is off
+    — I won't recall or store preferences this turn") so the behavior isn't
+    silently different with no explanation.
+  - Optional stretch: a small badge on any assistant reply that used
+    `recall` (e.g. "used a remembered preference"), reusing the same
+    `toolCalls` data `sendChatMessage` already returns — makes the ON/OFF
+    distinction visible per-message, not just as a global setting.
+
+---
+
 ## On hold, deliberately (not forgotten, just not now)
 
 - SSE token-streaming for chat UI

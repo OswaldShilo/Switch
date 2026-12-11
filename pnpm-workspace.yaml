@@ -1,5 +1,6 @@
 packages:
   - "backend/core"
+  - "backend/mock-aa"
   - "frontend"
   - "frontend/shared"
   - "tests"

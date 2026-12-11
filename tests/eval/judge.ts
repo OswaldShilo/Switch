@@ -1,19 +1,28 @@
 import 'dotenv/config';
 import OpenAI from 'openai';
-import { OPENROUTER_MODELS } from '../../backend/core/src/llm/models.js';
 
-// Same client-construction pattern as backend/core/src/categorize/llmFallback.ts —
-// OpenRouter's OpenAI-compatible API, Haiku 4.5 primary + fallbacks, since no direct
-// Anthropic key is available for this deployment.
-export async function judgePreference(reply: string, rubric: string): Promise<{ pass: boolean; reasoning: string }> {
+// The judge must come from a different model family than the assistant (the assistant is
+// Claude via OpenRouter), to limit self-preference bias. Override with JUDGE_MODEL.
+// No fallback list: if this model is unavailable the call fails and the episode is retried
+// or marked invalid, rather than being graded silently by a different model.
+export const JUDGE_MODEL = process.env.JUDGE_MODEL ?? 'openai/gpt-4.1-mini';
+
+export interface JudgeVerdict {
+  pass: boolean;
+  reasoning: string;
+  servedModel: string;
+}
+
+export async function judgeReply(reply: string, rubric: string): Promise<JudgeVerdict> {
   const client = new OpenAI({
     apiKey: process.env.OPEN_ROUTER_API_KEY,
-    baseURL: 'https://openrouter.ai/api/v1',
+    baseURL: process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
   });
 
   const completion = await client.chat.completions.create({
-    model: OPENROUTER_MODELS[0],
+    model: JUDGE_MODEL,
     max_tokens: 256,
+    temperature: 0,
     messages: [
       {
         role: 'user',
@@ -24,19 +33,18 @@ export async function judgePreference(reply: string, rubric: string): Promise<{ 
           `Return only a JSON object: {"pass": true|false, "reasoning": "<one sentence>"}.`,
       },
     ],
-    // @ts-expect-error extra_body is OpenRouter's extension for model fallbacks, not part
-    // of the openai package's typed request shape.
-    extra_body: { models: OPENROUTER_MODELS },
   });
 
   let text = completion.choices[0].message.content ?? '{}';
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fenced) text = fenced[1].trim();
+  const brace = text.match(/\{[\s\S]*\}/);
+  const parsed = JSON.parse(brace ? brace[0] : text) as { pass: boolean; reasoning: string };
+  return { pass: Boolean(parsed.pass), reasoning: parsed.reasoning ?? '', servedModel: completion.model };
+}
 
-  // Handle markdown code blocks (some models wrap JSON in ```json...```)
-  const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  if (jsonMatch) {
-    text = jsonMatch[1].trim();
-  }
-
-  const parsed = JSON.parse(text) as { pass: boolean; reasoning: string };
-  return { pass: Boolean(parsed.pass), reasoning: parsed.reasoning ?? '' };
+// Backwards-compatible name used by older callers/tests.
+export async function judgePreference(reply: string, rubric: string): Promise<{ pass: boolean; reasoning: string }> {
+  const v = await judgeReply(reply, rubric);
+  return { pass: v.pass, reasoning: v.reasoning };
 }
