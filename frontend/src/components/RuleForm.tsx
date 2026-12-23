@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { apiSend } from '@/lib/apiClient';
+import { AmountField, isAmount, readAmount } from './AmountField';
 import { useApiAction } from './useApiAction';
 
 /** Adds a rule: money never to touch, or money set aside each month for one purpose. */
@@ -20,7 +21,7 @@ export function RuleForm({ accessToken, onSaved }: { accessToken: string; onSave
       apiSend('POST', '/api/spending-rules', accessToken, {
         kind,
         label: label.trim() || (kind === 'keep' ? 'Always keep' : 'Set aside'),
-        amount: Number(amount),
+        amount: readAmount(amount),
         ...(kind === 'set_aside' && match.trim() ? { match: match.trim() } : {}),
       })
     );
@@ -41,7 +42,7 @@ export function RuleForm({ accessToken, onSaved }: { accessToken: string; onSave
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Amount (₹)" type="number" inputMode="numeric" min="1" step="any" required value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="5000" />
+        <AmountField label="Amount (₹)" value={amount} onAmount={setAmount} placeholder="5,000" />
         <Field label="What it’s for" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} placeholder={kind === 'keep' ? 'Emergency cushion' : 'Money for home'} />
         {kind === 'set_aside' && (
           <Field
@@ -55,7 +56,7 @@ export function RuleForm({ accessToken, onSaved }: { accessToken: string; onSave
           />
         )}
       </div>
-      <Button type="submit" size="lg" disabled={busy || !amount}>
+      <Button type="submit" size="lg" disabled={busy || !isAmount(amount)}>
         {busy ? 'Saving…' : 'Save rule'}
       </Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

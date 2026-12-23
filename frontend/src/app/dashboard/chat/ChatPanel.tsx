@@ -114,7 +114,9 @@ export function ChatPanel({ accessToken }: { accessToken: string }) {
       setMessages((prev) => prev.slice(0, -1));
       setInput(trimmed);
       setError(
-        err instanceof ApiError && err.status === 502
+        err instanceof ApiError && err.code === 'CHAT_NOT_SET_UP'
+          ? 'Chat isn’t set up on this server yet, because it has no AI model key. You can still check a price on Home.'
+          : err instanceof ApiError && err.status === 502
           ? 'The AI model isn’t answering right now. You can still check a price on Home.'
           : 'Couldn’t reach Switch. Please try again.'
       );
@@ -167,6 +169,7 @@ export function ChatPanel({ accessToken }: { accessToken: string }) {
         )}
       </div>
 
+      {sending && <p role="status" className="animate-pulse text-sm text-muted-foreground">Checking your figures…</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       <div className="flex gap-2">

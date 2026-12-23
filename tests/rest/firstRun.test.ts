@@ -8,6 +8,8 @@ import { getOrCreateUserByEmail } from '../../backend/core/src/adapter/users.js'
 import { sendChatMessage, type AskClaudeFn } from '../../backend/core/src/chat/chatService.js';
 import { db, pool } from '../../backend/core/src/db/client.js';
 import { accounts, auditLog, billCorrections, chatMessages, consents, spendingRules, transactions, users } from '../../backend/core/src/db/schema.js';
+import { alignToToday } from '../../backend/core/src/adapter/mockCycle.js';
+import { generateMockAccountData } from '../../backend/core/src/db/seed/mockData.js';
 import { sampleTransactions } from '../../backend/core/src/db/seed/sampleAccount.js';
 import { createChatRouter } from '../../backend/core/src/rest/chat.js';
 import { apiRouter } from '../../backend/core/src/rest/router.js';
@@ -84,6 +86,35 @@ describe('sample account', () => {
     const { body } = await get('/safe-to-spend');
     expect(body).toMatchObject({ balance: 84250, sample: false, ignored: [] });
     expect((await post('/sample-data')).status).toBe(409);
+  });
+});
+
+describe('mock banks', () => {
+  it('have a salary just in and bills still to come, whatever day they are connected', () => {
+    for (let i = 0; i < 400; i += 1) {
+      const now = new Date(Date.UTC(2026, 0, 1 + i, 12));
+      const asOf = now.toISOString().slice(0, 10);
+      const { account, transactions: raw } = generateMockAccountData('hdfc-bank', now)!;
+      const txns = alignToToday(raw, asOf);
+      expect(txns.every((t) => t.txnDate <= asOf)).toBe(true);
+      const r = safeToSpend({
+        asOf,
+        accounts: [{ id: 'a', balance: Number(account.balance), fetchedAt: asOf }],
+        transactions: txns.map((t) => ({ accountId: 'a', date: t.txnDate, amount: Number(t.amount), direction: t.direction, narration: t.narration, merchant: t.merchant })),
+      });
+      expect(r.cautions, asOf).toEqual([]);
+      expect(r.payday! > asOf, asOf).toBe(true);
+      expect(r.bills.map((b) => b.amount), asOf).toEqual(expect.arrayContaining([15000, 649, 119, 299, 1499]));
+    }
+  });
+
+  it('list every regular payment, rent included, with the next date', async () => {
+    expect((await get('/regular-payments')).body).toEqual([]);
+    await connect('hdfc-bank');
+    const { body } = await get('/regular-payments');
+    expect(body[0]).toMatchObject({ amount: 15000, perYear: 180000, every: { unit: 'months', count: 1 } });
+    const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+    expect(body.every((p: { nextDue: string }) => p.nextDue >= today)).toBe(true);
   });
 });
 
@@ -175,6 +206,18 @@ describe('chat', () => {
     });
     expect(turn.check).toBeUndefined();
     expect((await get('/safe-to-spend')).body.rulesTotal).toBe(5000);
+  });
+
+  it('says so when there is no model key, instead of failing', async () => {
+    const key = process.env.OPEN_ROUTER_API_KEY;
+    delete process.env.OPEN_ROUTER_API_KEY;
+    try {
+      const res = await post('/chat', { message: 'hi' });
+      expect(res.status).toBe(503);
+      expect(res.body.code).toBe('CHAT_NOT_SET_UP');
+    } finally {
+      if (key !== undefined) process.env.OPEN_ROUTER_API_KEY = key;
+    }
   });
 
   it('passes on earlier messages and refuses malformed ones', async () => {

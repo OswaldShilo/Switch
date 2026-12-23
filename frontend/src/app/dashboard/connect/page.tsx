@@ -1,8 +1,11 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import type { BankDto, ConsentDto } from '@switch/shared';
 import { apiGet } from '@/lib/apiClient';
 import { getAccessToken } from '@/lib/dashboardData';
 import { ConnectFlow } from './ConnectFlow';
+
+export const metadata: Metadata = { title: 'Connect a bank' };
 
 export default async function ConnectPage({
   searchParams,

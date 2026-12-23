@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
 import { apiGet } from '@/lib/apiClient';
 import type { Affordability } from '@/lib/safeToSpend';
+import { AmountField, isAmount, readAmount } from './AmountField';
 import { AffordAnswer } from './AffordAnswer';
 
 /** "Can I afford this?" without the chat. It asks the calculation directly, so it needs no AI model. */
@@ -21,7 +21,7 @@ export function AffordCheck({ accessToken, available }: { accessToken: string; a
     setBusy(true);
     setError(null);
     try {
-      const answer = await apiGet<Affordability>(`/api/safe-to-spend?price=${encodeURIComponent(price)}`, accessToken);
+      const answer = await apiGet<Affordability>(`/api/safe-to-spend?price=${readAmount(price)}`, accessToken);
       setCheck({ answer, against: available });
     } catch {
       setCheck(null);
@@ -34,22 +34,17 @@ export function AffordCheck({ accessToken, available }: { accessToken: string; a
   return (
     <div className="space-y-3">
       <form onSubmit={ask} className="flex items-end gap-2">
-        <Field
+        <AmountField
           className="flex-1"
           label="Price (₹)"
-          type="number"
-          inputMode="numeric"
-          min="1"
-          step="any"
-          required
           value={price}
-          onChange={(e) => {
-            setPrice(e.target.value);
+          onAmount={(typed) => {
+            setPrice(typed);
             setCheck(null);
           }}
-          placeholder="4000"
+          placeholder="4,000"
         />
-        <Button type="submit" size="lg" disabled={busy || !price}>{busy ? 'Checking…' : 'Check'}</Button>
+        <Button type="submit" size="lg" disabled={busy || !isAmount(price)}>{busy ? 'Checking…' : 'Check'}</Button>
       </form>
       {check?.against === available && <AffordAnswer check={check.answer} />}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

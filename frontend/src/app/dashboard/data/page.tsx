@@ -1,12 +1,13 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ConsentDto } from '@switch/shared';
+import { ConfirmButton } from '@/components/ConfirmButton';
+import { SignOutButton } from '@/components/SignOutButton';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { apiGet } from '@/lib/apiClient';
 import { getAccessToken, getAccounts } from '@/lib/dashboardData';
-import { DeleteMemoryButton } from './DeleteMemoryButton';
-import { RevokeButton } from './RevokeButton';
 
 interface MemoryDto { memoryId: string; content: string; createdAt: string }
 
@@ -14,6 +15,8 @@ const dateLabel = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 const STATUS: Record<string, string> = { ACTIVE: 'Connected', PENDING: 'Not finished', REVOKED: 'Stopped', REJECTED: 'Not approved', EXPIRED: 'Expired' };
+
+export const metadata: Metadata = { title: 'Your data' };
 
 export default async function DataPage() {
   const accessToken = await getAccessToken();
@@ -38,7 +41,16 @@ export default async function DataPage() {
             {[...held.map((a) => a.maskedNumber), c.purpose, c.status === 'ACTIVE' && `access ends ${dateLabel(c.expiryAt)}`].filter(Boolean).join(' · ')}
           </p>
         </div>
-        {c.status === 'ACTIVE' && <RevokeButton consentId={c.consentId} accessToken={accessToken} />}
+        {c.status === 'ACTIVE' && (
+          <ConfirmButton
+            label="Stop sharing"
+            question={`Switch will stop using ${name}. To undo this you’d connect it again.`}
+            confirmLabel="Stop sharing"
+            method="POST"
+            path={`/api/consents/${c.consentId}/revoke`}
+            accessToken={accessToken}
+          />
+        )}
       </li>
     );
   }
@@ -77,13 +89,15 @@ export default async function DataPage() {
                     <p className="break-words">{m.content}</p>
                     <p className="text-xs text-muted-foreground">{dateLabel(m.createdAt)}</p>
                   </div>
-                  <DeleteMemoryButton memoryId={m.memoryId} accessToken={accessToken} />
+                  <ConfirmButton label="Forget" question="Forget this? It can’t be undone." confirmLabel="Forget" method="DELETE" path={`/api/memories/${m.memoryId}`} accessToken={accessToken} />
                 </li>
               ))}
             </ul>
           )}
         </CardContent>
       </Card>
+
+      <SignOutButton />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AffordCheck } from '@/components/AffordCheck';
 import { SampleButton } from '@/components/SampleButton';
@@ -8,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getAccessToken, getAccounts, getSafeToSpend } from '@/lib/dashboardData';
 import { inr, timeLabel } from '@/lib/format';
 import { CAUTION_TEXT, horizon } from '@/lib/safeToSpend';
+
+export const metadata: Metadata = { title: 'Home' };
 
 export default async function HomePage() {
   const accessToken = await getAccessToken();

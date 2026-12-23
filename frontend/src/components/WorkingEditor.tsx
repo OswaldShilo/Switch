@@ -6,6 +6,7 @@ import { Field } from '@/components/ui/field';
 import { apiSend } from '@/lib/apiClient';
 import { dayLabel, inr } from '@/lib/format';
 import { ADDED_PREFIX, type BillLine, type SafeToSpend } from '@/lib/safeToSpend';
+import { AmountField, isAmount, readAmount } from './AmountField';
 import { RuleForm } from './RuleForm';
 import { useApiAction } from './useApiAction';
 import { Working } from './Working';
@@ -75,17 +76,17 @@ function BillForm({ accessToken, today, onSaved }: { accessToken: string; today:
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (await run(() => apiSend('POST', '/api/bills', accessToken, { name, amount: Number(amount), due_date: dueDate }))) onSaved();
+    if (await run(() => apiSend('POST', '/api/bills', accessToken, { name, amount: readAmount(amount), due_date: dueDate }))) onSaved();
   }
 
   return (
     <form onSubmit={save} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="What is it?" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Friend’s wedding" />
-        <Field label="Amount (₹)" type="number" inputMode="numeric" min="1" step="any" required value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="3000" />
+        <AmountField label="Amount (₹)" value={amount} onAmount={setAmount} placeholder="3,000" />
         <Field label="When" type="date" required min={today} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
       </div>
-      <Button type="submit" size="lg" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+      <Button type="submit" size="lg" disabled={busy || !isAmount(amount)}>{busy ? 'Saving…' : 'Save'}</Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </form>
   );

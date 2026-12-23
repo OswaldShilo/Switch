@@ -2,6 +2,8 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { accounts, consents, transactions } from '../db/schema.js';
 import { generateMockAccountData } from '../db/seed/mockData.js';
+import { alignToToday } from './mockCycle.js';
+import { todayInIndia } from './safeToSpend.js';
 import type { ToolResult } from './types.js';
 
 export async function requestFinancialData(
@@ -44,7 +46,7 @@ export async function requestFinancialData(
       })
       .returning();
 
-    const txnRows = mockData.transactions.map((t) => ({
+    const txnRows = alignToToday(mockData.transactions, todayInIndia()).map((t) => ({
       accountId: account.id,
       txnDate: t.txnDate,
       amount: t.amount,

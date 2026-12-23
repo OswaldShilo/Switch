@@ -3,7 +3,7 @@
 // without an internal key backend/core alone holds, so these need the same Supabase
 // access token as every other authenticated call (apiClient.ts's apiGet), checked here
 // against the account's actual owner before anything is forwarded.
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
+import { API_BASE_URL } from './apiClient';
 
 export interface AnomalyItem {
   id: string;
@@ -21,16 +21,6 @@ export interface ForecastItem {
   predicted_income: number | null;
   predicted_savings_rate: number | null;
   model_name: string;
-}
-
-export interface SubscriptionItem {
-  merchant: string;
-  typical_amount: number;
-  cadence_days: number;
-  confidence: number;
-  occurrence_count: number;
-  last_seen: string;
-  next_expected: string | null;
 }
 
 export async function fetchAnomalies(accountId: string, accessToken: string): Promise<AnomalyItem[]> {
@@ -59,16 +49,13 @@ export async function fetchForecasts(accountId: string, accessToken: string): Pr
   }
 }
 
-export async function fetchSubscriptions(accountId: string, accessToken: string): Promise<SubscriptionItem[]> {
+/** Whether the optional analysis service is up. Without it, the pages leave its parts out. */
+export async function analysisRunning(accessToken: string): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/analysis/${accountId}/subscriptions`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: 'no-store',
-    });
-    if (!res.ok) return [];
-    return await res.json();
+    const res = await fetch(`${API_BASE_URL}/api/analysis/status`, { headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store' });
+    return res.ok && ((await res.json()) as { running: boolean }).running;
   } catch {
-    return [];
+    return false;
   }
 }
 

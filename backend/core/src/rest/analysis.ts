@@ -34,6 +34,12 @@ async function requireOwnedAccount(accountId: string, userId: string, res: impor
   return true;
 }
 
+// Lets the pages leave out what needs the service when it isn't running.
+analysisRouter.get('/analysis/status', requireUser, async (_req, res) => {
+  const upstream = await proxyToAnalysis('/health', { signal: AbortSignal.timeout(1500) });
+  res.json({ running: upstream.ok });
+});
+
 analysisRouter.get('/analysis/:accountId/subscriptions', requireUser, async (req, res) => {
   if (!(await requireOwnedAccount(req.params.accountId, req.userId!, res))) return;
   const upstream = await proxyToAnalysis(`/results/subscriptions/${req.params.accountId}`);

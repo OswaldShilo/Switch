@@ -8,20 +8,20 @@ const PILLARS = [
   {
     step: 'STEP 01',
     title: 'You control access',
-    desc: 'Switch connects through India’s RBI-regulated Account Aggregator network. You never share your net-banking password or an OTP. Access can be turned off with one click.',
-    foot: ['Security', 'Bank-grade encryption'],
+    desc: 'Switch is built for India’s RBI-regulated Account Aggregator network. You never give Switch your net-banking password, and you can stop sharing at any time.',
+    foot: ['Access', 'Read-only'],
   },
   {
     step: 'STEP 02',
     title: 'Numbers are calculated, not guessed',
-    desc: 'Spending by category, savings rate, recurring payments — all worked out with real maths on your real transactions. The AI only explains the result; it never invents a number.',
-    foot: ['Accuracy', 'Never guessed'],
+    desc: 'Your balance, minus the bills due before payday, minus what your rules protect. Every line is shown, so you can check it and correct a bill that’s wrong.',
+    foot: ['Working', 'Always shown'],
   },
   {
     step: 'STEP 03',
-    title: 'Works with any AI, and remembers you',
-    desc: 'The same calculated numbers are available inside Switch, Claude, or ChatGPT. Preferences you state once — like a savings goal — are remembered next time you ask.',
-    foot: ['Works with', 'Claude, ChatGPT, and more'],
+    title: 'It keeps to your rules',
+    desc: 'Tell Switch once, such as “always keep ₹10,000” or “₹5,000 goes home each month”. It leaves that money out every time you ask what you can spend.',
+    foot: ['Rules', 'Yours to change'],
   },
 ];
 
@@ -49,7 +49,7 @@ export default function LandingPage() {
               href="/login"
               className="inline-flex items-center px-4 py-2 text-xs font-semibold text-city-dark bg-brand hover:bg-brand-light active:translate-y-0.5 rounded-xl shadow-pixel-sm border border-city-dark transition-all"
             >
-              Connect your bank
+              Get started
             </Link>
           </div>
         </div>
@@ -67,25 +67,24 @@ export default function LandingPage() {
           <div className="max-w-2xl mb-8">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-card border border-city-border shadow-pixel-sm mb-3">
               <PixelDot className="bg-brand animate-pulse" />
-              <span className="text-[10px] font-mono text-foreground tracking-wider">YOUR MONEY, EXPLAINED CLEARLY</span>
+              <span className="text-[10px] font-mono text-foreground tracking-wider">CHECK BEFORE YOU SPEND</span>
             </div>
             <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground leading-[1.08]">
-              Give AI the context behind your money.
+              Know what’s safe to spend until payday.
             </h1>
             <p className="text-base text-muted-foreground mt-3 leading-relaxed">
-              Switch connects to your bank with your permission, works out what your spending actually looks like, and
-              shares those same real numbers with Switch&apos;s own chat, Claude, or ChatGPT — so any answer you get is
-              based on your real numbers, not a guess.
+              Your bank app shows your balance. Switch takes off the bills still to come and the money you never want to
+              touch, then shows you what’s left and how it got there.
             </p>
-            <div className="flex items-center gap-4 mt-5">
+            <div className="flex flex-wrap items-center gap-4 mt-5">
               <Link
                 href="/login"
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-city-dark bg-brand hover:bg-brand-light active:translate-y-0.5 rounded-xl shadow-pixel-sm border border-city-dark transition-all"
               >
-                Connect your bank
+                Get started
                 <span aria-hidden>→</span>
               </Link>
-              <span className="text-xs text-muted-foreground/80">You control access · Nothing is guessed · Private · Works with any AI</span>
+              <span className="text-xs text-muted-foreground/80">No bank needed to try it: start with sample data.</span>
             </div>
           </div>
 
@@ -96,11 +95,11 @@ export default function LandingPage() {
         <section id="how-it-works" className="space-y-6">
           <div className="border-b border-city-border pb-3">
             <span className="text-[10px] font-mono text-brand-dark bg-brand-mint px-2 py-0.5 rounded border border-brand/30">HOW IT WORKS</span>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground mt-2">From your bank to any AI.</h2>
-            <p className="text-sm text-muted-foreground mt-1">Connect once. Get answers based on real numbers. Use the same answers anywhere.</p>
+            <h2 className="text-2xl font-bold tracking-tight text-foreground mt-2">From your balance to a straight answer.</h2>
+            <p className="text-sm text-muted-foreground mt-1">Connect a bank or use sample data, check what Switch found, then ask before you buy.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {['Connect your bank', 'Switch works out the numbers', 'Ask any AI'].map((label, i) => (
+            {['Connect a bank or try sample data', 'Check the bills Switch found', 'Ask “Can I afford this?”'].map((label, i) => (
               <div key={label} className="flex items-center gap-3 bg-card border border-city-border rounded-xl p-4">
                 <span className="w-7 h-7 rounded-lg bg-brand-subtle border border-brand/30 flex items-center justify-center text-xs font-bold text-brand-dark shrink-0">
                   {i + 1}
@@ -116,7 +115,7 @@ export default function LandingPage() {
           <div className="border-b border-city-border pb-3">
             <span className="text-[10px] font-mono text-brand-dark bg-brand-mint px-2 py-0.5 rounded border border-brand/30">HOW THE PIECES CONNECT</span>
             <h2 className="text-2xl font-bold tracking-tight text-foreground mt-2">Three parts, one flow.</h2>
-            <p className="text-sm text-muted-foreground mt-1">Your bank, Switch, and whichever AI you&apos;re talking to — each does one job.</p>
+            <p className="text-sm text-muted-foreground mt-1">Your bank has the transactions, Switch does the sum, and chat explains it.</p>
           </div>
           <CityDiorama />
         </section>
@@ -148,13 +147,13 @@ export default function LandingPage() {
           <div className="relative z-10">
             <span className="text-[10px] font-mono text-brand bg-brand/20 px-2 py-0.5 rounded border border-brand/40">GET STARTED</span>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-3 max-w-xl">
-              Connect your bank, ask real questions, get answers based on real numbers.
+              See what’s safe to spend before your next payday.
             </h2>
             <Link
               href="/login"
               className="inline-flex items-center gap-1.5 mt-5 px-5 py-2.5 text-sm font-semibold rounded-xl text-city-dark bg-brand hover:bg-brand-light border border-city-dark shadow-pixel-sm transition-all active:translate-y-0.5"
             >
-              Connect your bank
+              Get started
               <span aria-hidden>→</span>
             </Link>
           </div>

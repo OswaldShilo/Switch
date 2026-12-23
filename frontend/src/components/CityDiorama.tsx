@@ -3,24 +3,24 @@ import { PixelDot } from './PixelDot';
 const NODES = [
   {
     label: 'YOUR BANK',
-    sub: 'HDFC · ICICI · SBI',
+    sub: 'balance and transactions',
     dot: 'bg-city-dark',
     items: ['Swiggy · ₹1,240', 'Netflix · ₹649', 'Salary · +₹70,000'],
-    footer: 'Connected',
+    footer: 'You choose what it shares',
   },
   {
     label: 'SWITCH',
     sub: 'does the maths',
     dot: 'bg-brand',
-    items: ['Adds up spending', 'Sorts it by category', 'Works out what is left'],
-    footer: 'Room left after the trip: +₹4,360',
+    items: ['Finds the bills still to come', 'Keeps to your rules', 'Works out what is left'],
+    footer: 'Shows every line of the sum',
   },
   {
-    label: 'AI ASSISTANTS',
-    sub: 'Claude · ChatGPT · Cursor',
+    label: 'CHAT',
+    sub: 'in Switch',
     dot: 'bg-brand-dark',
-    items: ['Reads the calculated numbers', 'Never guesses a figure', 'Answers in plain language'],
-    footer: 'Connected',
+    items: ['“Can I afford this?”', 'Uses the figure from Switch', 'Answers in plain language'],
+    footer: 'Shows the working too',
   },
 ];
 
@@ -40,7 +40,7 @@ export function CityDiorama() {
           ))}
         </div>
         <span className="text-[11px] text-muted-foreground">
-          Status: <span className="text-brand-dark font-bold">All connected, consent active</span>
+          An example, not live data
         </span>
       </div>
 

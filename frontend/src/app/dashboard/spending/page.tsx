@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { SummaryResponse } from '@switch/shared';
 import { AnomalyAlerts } from '@/components/AnomalyAlerts';
@@ -5,7 +6,7 @@ import { ForecastCard } from '@/components/ForecastCard';
 import { RunAnalysisButton } from '@/components/RunAnalysisButton';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { fetchAnomalies, fetchCombinedForecasts } from '@/lib/analysisClient';
+import { analysisRunning, fetchAnomalies, fetchCombinedForecasts } from '@/lib/analysisClient';
 import { apiGet } from '@/lib/apiClient';
 import { getAccessToken, getAccounts } from '@/lib/dashboardData';
 import { inr } from '@/lib/format';
@@ -18,6 +19,8 @@ function lastYear(): { from: string; to: string } {
   const now = Date.now() + 5.5 * 3_600_000;
   return { from: iso(now - 364 * 86_400_000), to: iso(now) };
 }
+
+export const metadata: Metadata = { title: 'Spending' };
 
 export default async function SpendingPage() {
   const accessToken = await getAccessToken();
@@ -35,10 +38,11 @@ export default async function SpendingPage() {
 
   const ids = accounts.map((a) => a.accountId);
   const { from, to } = lastYear();
-  const [summary, anomalies, forecasts] = await Promise.all([
+  const [summary, anomalies, forecasts, canAnalyse] = await Promise.all([
     apiGet<SummaryResponse>(`/api/summary?metrics=income,savings_rate,spend_by_category,mom_trend&from=${from}&to=${to}`, accessToken),
     Promise.all(ids.map((id) => fetchAnomalies(id, accessToken))).then((found) => found.flat()),
     fetchCombinedForecasts(ids, accessToken),
+    analysisRunning(accessToken),
   ]);
 
   const byCategory: CategorySpend[] = ((summary.spendByCategory as { category: string | null; total: string }[] | undefined) ?? [])
@@ -60,8 +64,8 @@ export default async function SpendingPage() {
           <p className="text-sm text-muted-foreground">Last 12 months · {accounts.map((a) => a.bank).join(' and ')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/dashboard/subscriptions" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Subscriptions</Link>
-          <RunAnalysisButton accountIds={ids} accessToken={accessToken} />
+          <Link href="/dashboard/subscriptions" className={buttonVariants({ variant: 'outline', size: 'lg' })}>Regular payments</Link>
+          {canAnalyse && <RunAnalysisButton accountIds={ids} accessToken={accessToken} />}
         </div>
       </div>
 

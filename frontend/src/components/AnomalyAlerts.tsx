@@ -16,10 +16,9 @@ export function AnomalyAlerts({ anomalies }: { anomalies: AnomalyItem[] }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CardTitle className="text-base font-medium text-amber-900 dark:text-amber-300">
-              Spending Anomalies Detected ({anomalies.length})
+              Unusual spending ({anomalies.length})
             </CardTitle>
           </div>
-          <span className="text-xs text-muted-foreground">Statistical Outlier Detection</span>
         </div>
       </CardHeader>
       <CardContent className="space-y-2.5">

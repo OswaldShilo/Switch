@@ -1,9 +1,9 @@
 const FACTS = [
-  'Bank connected',
-  'Data encrypted end-to-end',
-  'Consent expires in 90 days — renew or revoke anytime',
-  'No passwords ever stored',
-  'Works with Claude, ChatGPT, and other AI assistants',
+  'Switch can’t move your money',
+  'Stop sharing at any time',
+  'Every figure shows its working',
+  'Bills that vary are marked as estimates',
+  'Try it with sample data first',
 ];
 
 export function Ticker() {

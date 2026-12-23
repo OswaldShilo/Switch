@@ -1,6 +1,7 @@
 import { asyncRouter } from './asyncRouter.js';
 import { z } from 'zod';
 import { addBill, addSpendingRule, ignoreBill, removeBillCorrection, canAffordForUser, listSpendingRules, removeSpendingRule, safeToSpendForUser, todayInIndia } from '../adapter/safeToSpend.js';
+import { regularPaymentsForUser } from '../adapter/regularPayments.js';
 import { requireUser } from '../auth/requireUser.js';
 import { addBillSchema, ignoreBillSchema, spendingRuleSchema } from '../safeToSpend/schemas.js';
 
@@ -20,6 +21,10 @@ safeToSpendRouter.get('/safe-to-spend', requireUser, async (req, res) => {
 });
 
 const problems = (error: z.ZodError) => error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+
+safeToSpendRouter.get('/regular-payments', requireUser, async (req, res) => {
+  res.json(await regularPaymentsForUser(req.userId!));
+});
 
 // "You've missed one"
 safeToSpendRouter.post('/bills', requireUser, async (req, res) => {

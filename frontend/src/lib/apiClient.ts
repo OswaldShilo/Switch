@@ -1,3 +1,6 @@
+/** The address in .env.example, so a fresh setup works without a frontend .env.local. */
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001';
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
@@ -5,7 +8,7 @@ export class ApiError extends Error {
 }
 
 async function call<T>(path: string, accessToken: string, init: RequestInit): Promise<T> {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${path}`, {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: { ...init.headers, Authorization: `Bearer ${accessToken}` },
     cache: 'no-store',
