@@ -10,7 +10,7 @@ export default async function ChatPage() {
       <div>
         <h1 className="text-2xl font-semibold">Chat</h1>
         <p className="text-sm text-muted-foreground">
-          Ask Switch about your accounts, spending, or standing preferences — it can call your connected tools live.
+          Ask whether you can afford something, or about your spending. Money figures come from the same sum as Home.
         </p>
       </div>
 

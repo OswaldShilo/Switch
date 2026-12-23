@@ -6,7 +6,7 @@ import { db } from '../db/client.js';
 import { chatMessages } from '../db/schema.js';
 import { OPENROUTER_MODELS } from '../llm/models.js';
 import { CHAT_TOOLS } from './toolRegistry.js';
-import { SAFE_TO_SPEND_PROMPT, SAFE_TO_SPEND_TOOLS } from './safeToSpendTools.js';
+import { nextCheck, SAFE_TO_SPEND_PROMPT, SAFE_TO_SPEND_TOOLS, type ChatCheck } from './safeToSpendTools.js';
 import { buildSystemPrompt } from './systemPrompt.js';
 
 const MEMORY_TOOL_NAMES = new Set(['remember', 'recall']);
@@ -191,6 +191,9 @@ export interface ChatTurnResult {
   // This turn as plain text, ready to append to `history` for the next turn of the same
   // session (tool calls/results are not carried over, only what the user saw).
   turn: Anthropic.MessageParam[];
+  // The safe-to-spend figure behind this answer, straight from the calculation. Only set when
+  // the turn worked one out, so the page can show it whatever the model wrote.
+  check?: ChatCheck;
 }
 
 export async function sendChatMessage(
@@ -221,11 +224,13 @@ export async function sendChatMessage(
   const toolCalls: string[] = [];
   const servedModels: string[] = [];
   let invalidToolCalls = 0;
+  let check: ChatCheck | undefined;
   const done = (reply: string): ChatTurnResult => ({
     reply,
     toolCalls,
     servedModels,
     invalidToolCalls,
+    ...(check ? { check } : {}),
     turn: [
       { role: 'user', content: message },
       { role: 'assistant', content: reply || '(no reply)' },
@@ -255,6 +260,7 @@ export async function sendChatMessage(
       const tool = chatTools.find((t) => t.name === use.name);
       const result = await runTool(tool, use.name, userId, use.input);
       if (!result.ok && result.error.code === 'INVALID_ARGUMENTS') invalidToolCalls++;
+      if (result.ok) check = nextCheck(check, use.name, result.data);
       toolCalls.push(use.name);
       toolResults.push({
         type: 'tool_result',

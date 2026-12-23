@@ -72,6 +72,26 @@ export async function fetchSubscriptions(accountId: string, accessToken: string)
   }
 }
 
+/** One forecast per month for all accounts together. */
+export async function fetchCombinedForecasts(accountIds: string[], accessToken: string): Promise<ForecastItem[]> {
+  const all = (await Promise.all(accountIds.map((id) => fetchForecasts(id, accessToken)))).filter((f) => f.length > 0);
+  if (all.length <= 1) return all[0] ?? [];
+  const byMonth = new Map<string, ForecastItem>();
+  for (const f of all.flat()) {
+    const sum = byMonth.get(f.target_month);
+    const spend = (sum?.predicted_spend ?? 0) + (f.predicted_spend ?? 0);
+    const income = (sum?.predicted_income ?? 0) + (f.predicted_income ?? 0);
+    byMonth.set(f.target_month, {
+      target_month: f.target_month,
+      predicted_spend: spend,
+      predicted_income: income,
+      predicted_savings_rate: income > 0 ? (income - spend) / income : null,
+      model_name: f.model_name,
+    });
+  }
+  return [...byMonth.values()];
+}
+
 export async function triggerAllPipelines(accountId: string, accessToken: string): Promise<unknown> {
   const res = await fetch(`${API_BASE_URL}/api/analysis/${accountId}/run`, {
     method: 'POST',

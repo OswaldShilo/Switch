@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { addSpendingRule, canAffordForUser, listSpendingRules, removeSpendingRule, safeToSpendForUser } from '../adapter/safeToSpend.js';
+import { addBill, addSpendingRule, ignoreBill, canAffordForUser, listSpendingRules, removeSpendingRule, safeToSpendForUser, todayInIndia, type AffordabilityView, type SafeToSpendView } from '../adapter/safeToSpend.js';
 import { withAudit } from '../mcp/audit.js';
-import { canAffordSchema, removeRuleSchema, spendingRuleSchema } from '../safeToSpend/schemas.js';
+import { addBillSchema, canAffordSchema, ignoreBillSchema, removeRuleSchema, spendingRuleSchema } from '../safeToSpend/schemas.js';
 import type { ChatToolDef } from './toolRegistry.js';
 
 // Chat-only tools, added when sendChatMessage gets { safeToSpend: true }. They are kept out of
@@ -49,7 +49,38 @@ export const SAFE_TO_SPEND_TOOLS: ChatToolDef[] = [
           : { ok: false as const, error: { code: 'RULE_NOT_FOUND', message: `No rule with id "${rule_id}"` } });
     },
   },
+  {
+    name: 'add_upcoming_bill',
+    description: 'Save a one-off payment the user says is coming up, with its amount and date, so safe_to_spend counts it',
+    inputSchema: addBillSchema,
+    handler: async (userId, raw) => {
+      const { name, amount, due_date } = addBillSchema.parse(raw);
+      return withAudit('add_upcoming_bill', userId, { name, amount, due_date }, async () =>
+        due_date >= todayInIndia()
+          ? { ok: true as const, data: await addBill(userId, { name, amount, dueDate: due_date }) }
+          : { ok: false as const, error: { code: 'DATE_PASSED', message: 'due_date is before today' } });
+    },
+  },
+  {
+    name: 'ignore_bill',
+    description: 'Stop counting a bill, only when the user says it is not a bill or will not be paid',
+    inputSchema: ignoreBillSchema,
+    handler: async (userId, raw) => {
+      const { bill_id, name } = ignoreBillSchema.parse(raw);
+      return withAudit('ignore_bill', userId, { bill_id }, async () => ({ ok: true as const, data: await ignoreBill(userId, { billId: bill_id, name }) }));
+    },
+  },
 ];
+
+/** What the chat page draws under an answer: the same figure the home screen shows. */
+export type ChatCheck = AffordabilityView | { working: SafeToSpendView };
+
+/** Follows the tool calls of a turn. A change to rules or bills makes an earlier figure out of date. */
+export function nextCheck(current: ChatCheck | undefined, tool: string, data: unknown): ChatCheck | undefined {
+  if (tool === 'can_i_afford') return data as AffordabilityView;
+  if (tool === 'safe_to_spend') return { working: data as SafeToSpendView };
+  return ['add_spending_rule', 'remove_spending_rule', 'add_upcoming_bill', 'ignore_bill'].includes(tool) ? undefined : current;
+}
 
 export const SAFE_TO_SPEND_PROMPT = `
 Safe to spend. When the user asks whether they can afford or buy something, call can_i_afford with the price. When they ask how much they can spend, call safe_to_spend. If they give no price, ask for it.
@@ -58,5 +89,7 @@ Safe to spend. When the user asks whether they can afford or buy something, call
 - Call a bill an estimate when "estimated" is true, and "possible" when its confidence is low.
 - Mention every caution returned: PAYDAY_UNKNOWN (income is irregular, so this covers the next 30 days), PAYDAY_LATE (salary has not arrived when expected), SHORT_HISTORY (few months of data, so bills may be missing), BALANCE_OLD (the balance is not from today), BILL_OVERDUE (a usual bill has not been paid yet).
 - Ask the user to say if a bill is missing or wrong. You cannot see bills paid in cash or from accounts that are not connected.
+- If a bill is missing, save it with add_upcoming_bill once you have its amount and date. If one is wrong, use ignore_bill. Then check again.
+- When "sample" is true, say the figures come from made-up sample data.
 - When the user states a rule with an amount, save it with add_spending_rule. Money figures here come only from these tools.
 `;

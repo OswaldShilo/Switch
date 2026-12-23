@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { apiGet } from '@/lib/apiClient';
-import { getAccessToken, getFirstAccount } from '@/lib/dashboardData';
+import { getAccessToken, getAccounts } from '@/lib/dashboardData';
 import { fetchSubscriptions } from '@/lib/analysisClient';
 import { RunAnalysisButton } from '@/components/RunAnalysisButton';
 
@@ -51,19 +51,19 @@ function annualCost(typicalAmount: number, cadenceDays: number | undefined): num
 
 export default async function SubscriptionsPage() {
   const accessToken = await getAccessToken();
-  const account = await getFirstAccount(accessToken);
+  const accounts = await getAccounts(accessToken);
 
-  if (!account) {
+  if (accounts.length === 0) {
     return <p className="text-sm text-muted-foreground">No connected accounts yet.</p>;
   }
 
   // Parallel fetch: Core backend summary + Python ML Subscription detections
   const [summary, mlSubscriptions] = await Promise.all([
     apiGet<SummaryResponse>(
-      `/api/accounts/${account.accountId}/summary?metrics=recurring_subscriptions`,
+      '/api/summary?metrics=recurring_subscriptions',
       accessToken
     ),
-    fetchSubscriptions(account.accountId, accessToken),
+    Promise.all(accounts.map((a) => fetchSubscriptions(a.accountId, accessToken))).then((found) => found.flat()),
   ]);
 
   const recurring =
@@ -78,10 +78,10 @@ export default async function SubscriptionsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Subscriptions</h1>
           <p className="text-sm text-muted-foreground">
-            {account.bank} · {account.maskedNumber}
+            {accounts.map((a) => a.bank).join(' and ')}
           </p>
         </div>
-        <RunAnalysisButton accountId={account.accountId} accessToken={accessToken} />
+        <RunAnalysisButton accountIds={accounts.map((a) => a.accountId)} accessToken={accessToken} />
       </div>
 
       <Card>
@@ -113,7 +113,7 @@ export default async function SubscriptionsPage() {
               </TableHeader>
               <TableBody>
                 {/* Prioritize ML-detected subscriptions */}
-                {(mlSubscriptions.length > 0 ? mlSubscriptions : recurring).map((item: any) => {
+                {(mlSubscriptions.length > 0 ? mlSubscriptions : recurring).map((item: any, index: number) => {
                   const merchantName = (item.merchant ?? 'Unknown').toLowerCase();
                   const ml = mlMap.get(merchantName);
 
@@ -129,7 +129,7 @@ export default async function SubscriptionsPage() {
                   const annual = annualCost(amount, ml?.cadence_days);
 
                   return (
-                    <TableRow key={merchantName}>
+                    <TableRow key={`${merchantName}-${index}`}>
                       <TableCell className="capitalize font-medium">{merchantName}</TableCell>
                       <TableCell>{formatInr(amount)}</TableCell>
                       <TableCell className="text-muted-foreground text-xs">{cadence}</TableCell>

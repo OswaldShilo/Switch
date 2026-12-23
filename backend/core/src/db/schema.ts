@@ -118,6 +118,22 @@ export const spendingRules = pgTable('spending_rules', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const billCorrectionKindEnum = pgEnum('bill_correction_kind', ['ignore', 'add']);
+
+// What the user has told Switch about their bills: "that isn't one" or "you've missed this one".
+export const billCorrections = pgTable('bill_corrections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  kind: billCorrectionKindEnum('kind').notNull(),
+  name: text('name').notNull(),
+  // ignore only: the id findBills gives the bill, built from its payee and rhythm.
+  billId: text('bill_id'),
+  // add only
+  amount: numeric('amount', { precision: 14, scale: 2 }),
+  dueDate: date('due_date'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const chatMessages = pgTable('chat_messages', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id),

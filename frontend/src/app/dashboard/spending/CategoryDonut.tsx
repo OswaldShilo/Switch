@@ -42,7 +42,7 @@ export function CategoryDonut({ data }: { data: CategorySpend[] }) {
   if (slices.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        No categorized spend yet — run categorize_transactions first.
+        No spending in this period.
       </p>
     );
   }
@@ -62,7 +62,7 @@ export function CategoryDonut({ data }: { data: CategorySpend[] }) {
             )
           }
         />
-        <Legend layout="vertical" align="right" verticalAlign="middle" />
+        <Legend />
       </PieChart>
     </ResponsiveContainer>
   );

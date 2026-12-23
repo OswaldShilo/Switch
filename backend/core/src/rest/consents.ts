@@ -1,9 +1,10 @@
-import { Router } from 'express';
+import { asyncRouter } from './asyncRouter.js';
 import { getAdapter } from '../adapter/index.js';
 import { listConsentsForUser, revokeConsent } from '../adapter/consent.js';
+import { afterBankData } from '../adapter/sampleData.js';
 import { requireUser } from '../auth/requireUser.js';
 
-export const consentsRouter = Router();
+export const consentsRouter = asyncRouter();
 
 // Sensible fixed defaults for a UI-driven "Connect a bank" flow — the chat
 // tool loop lets the LLM pick these per-request, but a form only needs the
@@ -68,7 +69,20 @@ consentsRouter.post('/consents/:id/fetch-data', requireUser, async (req, res) =>
     res.status(400).json(statusResult.error);
     return;
   }
+  if (statusResult.data.status === 'READY') await afterBankData(req.userId!, req.params.id);
   res.json(statusResult.data);
+});
+
+// A real bank can take minutes to answer. The page asks here again until the data is in, because
+// asking /fetch-data again would start a new request each time.
+consentsRouter.post('/consents/:id/data-status', requireUser, async (req, res) => {
+  const result = await getAdapter().getDataStatus(req.params.id, req.userId!);
+  if (!result.ok) {
+    res.status(404).json(result.error);
+    return;
+  }
+  if (result.data.status === 'READY') await afterBankData(req.userId!, req.params.id);
+  res.json(result.data);
 });
 
 consentsRouter.get('/consents', requireUser, async (req, res) => {
