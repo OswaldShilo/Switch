@@ -1,10 +1,8 @@
 import Link from 'next/link';
-import { Schibsted_Grotesk } from 'next/font/google';
 import { PaydayChart } from '@/components/PaydayChart';
 import { inr } from '@/lib/format';
 import { BILLS_TOTAL, SAFE } from '@/lib/landingExample';
-
-const grotesk = Schibsted_Grotesk({ subsets: ['latin', 'latin-ext'] });
+import { landingFont } from '@/lib/landingFont';
 
 const CONTROLS = [
   { title: 'Fix what’s wrong', text: 'Every bill shows why it’s there. Leave one out, or swap an estimate for the real amount.' },
@@ -32,7 +30,7 @@ function TryIt() {
 
 export default function LandingPage() {
   return (
-    <div className={`${grotesk.className} bg-landing-forest text-[17px] leading-normal text-landing-cream`}>
+    <div className={`${landingFont.className} bg-landing-forest text-[17px] leading-normal text-landing-cream`}>
       <header className={`${INNER} flex items-center justify-between pt-6`}>
         <span className="text-2xl font-extrabold tracking-tight">Switch</span>
         <Link href="/login" className={`py-2.5 font-medium underline underline-offset-4 hover:text-landing-sun focus-visible:outline-landing-sun ${FOCUS}`}>
