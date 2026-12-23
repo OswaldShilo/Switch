@@ -27,7 +27,7 @@ export function createChatRouter(sendMessage: SendMessageFn = sendChatMessage) {
       return;
     }
     try {
-      const result = await sendMessage(req.userId!, message, { memoryEnabled: memory_enabled ?? true });
+      const result = await sendMessage(req.userId!, message, { memoryEnabled: memory_enabled ?? true, safeToSpend: true });
       res.json(result);
     } catch (err) {
       // Without this, an error anywhere in the LLM call or tool-handler chain

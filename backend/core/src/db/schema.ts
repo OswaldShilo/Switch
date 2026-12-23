@@ -104,6 +104,20 @@ export const memories = pgTable('memories', {
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
 
+export const spendingRuleKindEnum = pgEnum('spending_rule_kind', ['keep', 'set_aside']);
+
+// Rules the safe-to-spend sum can use. Kept apart from memories, which are free text.
+export const spendingRules = pgTable('spending_rules', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  kind: spendingRuleKindEnum('kind').notNull(),
+  label: text('label').notNull(),
+  amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  // set_aside only: a word from the payee's name, so a payment already made isn't held twice.
+  match: text('match'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const chatMessages = pgTable('chat_messages', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull().references(() => users.id),

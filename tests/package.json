@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "eval": "tsx eval/run.ts"
+    "eval": "tsx eval/run.ts",
+    "eval:safe-to-spend": "tsx safe-to-spend/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",

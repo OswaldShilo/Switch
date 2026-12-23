@@ -6,6 +6,7 @@ import { db } from '../db/client.js';
 import { chatMessages } from '../db/schema.js';
 import { OPENROUTER_MODELS } from '../llm/models.js';
 import { CHAT_TOOLS } from './toolRegistry.js';
+import { SAFE_TO_SPEND_PROMPT, SAFE_TO_SPEND_TOOLS } from './safeToSpendTools.js';
 import { buildSystemPrompt } from './systemPrompt.js';
 
 const MEMORY_TOOL_NAMES = new Set(['remember', 'recall']);
@@ -197,12 +198,15 @@ export async function sendChatMessage(
   message: string,
   // history: earlier turns of the CURRENT session (user/assistant text). Omit it for a
   // stateless turn — that is the "no history" arm of the evaluation.
-  opts: { askClaude?: AskClaudeFn; memoryEnabled?: boolean; history?: Anthropic.MessageParam[] } = {}
+  // safeToSpend: adds the "can I afford this?" tools and their prompt. Off by default so the
+  // paper's evaluation, which calls this function directly, is unchanged; the app turns it on.
+  opts: { askClaude?: AskClaudeFn; memoryEnabled?: boolean; history?: Anthropic.MessageParam[]; safeToSpend?: boolean } = {}
 ): Promise<ChatTurnResult> {
   const askClaude = opts.askClaude ?? askClaudeWithOpenRouter;
   const memoryEnabled = opts.memoryEnabled ?? true;
-  const systemPrompt = buildSystemPrompt(new Date(), memoryEnabled);
-  const chatTools = memoryEnabled ? CHAT_TOOLS : CHAT_TOOLS.filter((t) => !MEMORY_TOOL_NAMES.has(t.name));
+  const systemPrompt = buildSystemPrompt(new Date(), memoryEnabled) + (opts.safeToSpend ? SAFE_TO_SPEND_PROMPT : '');
+  const baseTools = memoryEnabled ? CHAT_TOOLS : CHAT_TOOLS.filter((t) => !MEMORY_TOOL_NAMES.has(t.name));
+  const chatTools = opts.safeToSpend ? [...baseTools, ...SAFE_TO_SPEND_TOOLS] : baseTools;
   const tools: Anthropic.Tool[] = chatTools.map((t) => ({
     name: t.name,
     description: t.description,
