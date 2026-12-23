@@ -17,8 +17,15 @@ const words = (s: string) => s.toLowerCase().split(/[^a-z]+/).filter((w) => w.le
 const sameName = (a: string, b: string) => words(a).some((x) => words(b).some((y) => x.startsWith(y) || y.startsWith(x)));
 
 /** Pairs each real bill with at most one reported bill: near the right day, and the same payee or amount. */
-export function matchBills(truth: TruthBill[], found: Answer['bills']) {
+export function matchBills(due: TruthBill[], found: Answer['bills']) {
   const left = [...found];
+  // A card cleared in several goes is one bill: what counts is spotting it and its total.
+  const truth: TruthBill[] = [];
+  for (const b of due) {
+    const same = b.kind === 'card' ? truth.find((t) => t.kind === 'card' && t.name === b.name) : undefined;
+    if (same) same.amount += b.amount;
+    else truth.push({ ...b });
+  }
   const pairs: { bill: TruthBill; found: Answer['bills'][number] | null }[] = [];
   for (const bill of truth) {
     const options = left
