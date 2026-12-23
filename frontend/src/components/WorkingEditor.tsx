@@ -17,6 +17,7 @@ const LINK = 'text-xs text-brand-dark underline underline-offset-2 hover:text-fo
 export function WorkingEditor({ figure, accessToken }: { figure: SafeToSpend; accessToken: string }) {
   const { run, busy, error } = useApiAction();
   const [adding, setAdding] = useState<'bill' | 'rule' | null>(null);
+  const [correcting, setCorrecting] = useState<string | null>(null);
 
   const removeCorrection = (id: string) => run(() => apiSend('DELETE', `/api/bills/${id}`, accessToken));
   const dropBill = (b: BillLine) =>
@@ -29,9 +30,19 @@ export function WorkingEditor({ figure, accessToken }: { figure: SafeToSpend; ac
       <Working
         figure={figure}
         billAction={(b) => (
-          <button type="button" className={LINK} disabled={busy} onClick={() => dropBill(b)} aria-label={`Don’t count ${b.name}`}>
-            {b.billId.startsWith(ADDED_PREFIX) ? 'Remove' : 'Don’t count this'}
-          </button>
+          <>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {b.estimated && (
+                <button type="button" className={LINK} aria-expanded={correcting === b.billId} onClick={() => setCorrecting(correcting === b.billId ? null : b.billId)} aria-label={`Enter the real amount for ${b.name}`}>
+                  Enter the real amount
+                </button>
+              )}
+              <button type="button" className={LINK} disabled={busy} onClick={() => dropBill(b)} aria-label={`${b.billId.startsWith(ADDED_PREFIX) ? 'Remove' : 'Don’t count'} ${b.name}`}>
+                {b.billId.startsWith(ADDED_PREFIX) ? 'Remove' : 'Don’t count this'}
+              </button>
+            </div>
+            {b.estimated && correcting === b.billId && <RealAmountForm bill={b} today={figure.asOf} accessToken={accessToken} onSaved={() => setCorrecting(null)} />}
+          </>
         )}
         ruleAction={(r) => (
           <button type="button" className={LINK} disabled={busy} aria-label={`Remove rule ${r.label}`} onClick={() => run(() => apiSend('DELETE', `/api/spending-rules/${r.ruleId}`, accessToken))}>
@@ -65,6 +76,28 @@ export function WorkingEditor({ figure, accessToken }: { figure: SafeToSpend; ac
       {adding === 'bill' && <BillForm accessToken={accessToken} today={figure.asOf} onSaved={() => setAdding(null)} />}
       {adding === 'rule' && <RuleForm accessToken={accessToken} onSaved={() => setAdding(null)} />}
     </div>
+  );
+}
+
+/** Swaps Switch's estimate for what the bill really says. Remove on the new line brings the estimate back. */
+function RealAmountForm({ bill, today, accessToken, onSaved }: { bill: BillLine; today: string; accessToken: string; onSaved: () => void }) {
+  const { run, busy, error } = useApiAction();
+  const [amount, setAmount] = useState('');
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const due_date = bill.dueDate < today ? today : bill.dueDate; // an overdue bill is due now
+    if (await run(() => apiSend('POST', '/api/bills', accessToken, { bill_id: bill.billId, name: bill.name, amount: readAmount(amount), due_date }))) onSaved();
+  }
+
+  return (
+    <form onSubmit={save} className="mt-2 space-y-2">
+      <div className="flex items-end gap-2">
+        <AmountField label="Amount on the bill (₹)" value={amount} onAmount={setAmount} placeholder={bill.amount.toLocaleString('en-IN')} />
+        <Button type="submit" size="lg" disabled={busy || !isAmount(amount)}>{busy ? 'Saving…' : 'Save'}</Button>
+      </div>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </form>
   );
 }
 

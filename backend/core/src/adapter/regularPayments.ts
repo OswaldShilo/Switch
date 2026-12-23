@@ -25,7 +25,8 @@ export async function regularPaymentsForUser(userId: string, asOf = todayInIndia
   const ids = (await listAccountsForUser(userId)).map((a) => a.accountId);
   if (ids.length === 0) return [];
   const rows = await db.select().from(transactions).where(and(inArray(transactions.accountId, ids), lte(transactions.txnDate, asOf)));
-  const bills = findBills(rows.map((t) => ({
+  // Cards paid off in several goes are left out: they have no fixed amount or day to show.
+  const { bills } = findBills(rows.map((t) => ({
     accountId: t.accountId, date: t.txnDate, amount: Number(t.amount), direction: t.direction, narration: t.narration, merchant: t.merchant,
   })), asOf);
   const horizon = toIso(toDay(asOf) + 400);

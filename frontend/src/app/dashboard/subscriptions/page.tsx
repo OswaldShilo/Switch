@@ -33,7 +33,7 @@ export default async function RegularPaymentsPage() {
       <div>
         <Link href="/dashboard/spending" className="text-xs text-muted-foreground underline underline-offset-2">Spending</Link>
         <h1 className="text-2xl font-semibold">Regular payments</h1>
-        <p className="text-sm text-muted-foreground">Rent, bills, loans and subscriptions that Switch found in your transactions.</p>
+        <p className="text-sm text-muted-foreground">Rent, bills, loans and subscriptions that Switch found in your transactions. Card payments with no fixed day aren’t listed.</p>
       </div>
       {payments.length === 0 ? (
         <div className="space-y-3">
