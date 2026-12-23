@@ -1,166 +1,94 @@
 import Link from 'next/link';
-import { PixelDot } from '@/components/PixelDot';
-import { HeroDemo } from '@/components/HeroDemo';
-import { CityDiorama } from '@/components/CityDiorama';
-import { Ticker } from '@/components/Ticker';
+import { Schibsted_Grotesk } from 'next/font/google';
+import { PaydayChart } from '@/components/PaydayChart';
+import { inr } from '@/lib/format';
+import { BILLS_TOTAL, SAFE } from '@/lib/landingExample';
 
-const PILLARS = [
+const grotesk = Schibsted_Grotesk({ subsets: ['latin', 'latin-ext'] });
+
+const CONTROLS = [
+  { title: 'Fix what’s wrong', text: 'Every bill shows why it’s there. Leave one out, or swap an estimate for the real amount.' },
+  { title: 'Set your own rules', text: 'Say “always keep ₹10,000” once. Switch leaves that money out every time.' },
   {
-    step: 'STEP 01',
-    title: 'You control access',
-    desc: 'Switch is built for India’s RBI-regulated Account Aggregator network. You never give Switch your net-banking password, and you can stop sharing at any time.',
-    foot: ['Access', 'Read-only'],
-  },
-  {
-    step: 'STEP 02',
-    title: 'Numbers are calculated, not guessed',
-    desc: 'Your balance, minus the bills due before payday, minus what your rules protect. Every line is shown, so you can check it and correct a bill that’s wrong.',
-    foot: ['Working', 'Always shown'],
-  },
-  {
-    step: 'STEP 03',
-    title: 'It keeps to your rules',
-    desc: 'Tell Switch once, such as “always keep ₹10,000” or “₹5,000 goes home each month”. It leaves that money out every time you ask what you can spend.',
-    foot: ['Rules', 'Yours to change'],
+    title: 'Read-only',
+    text: 'Switch can’t move money and never asks for your net-banking password. It’s built for India’s RBI-regulated Account Aggregator network.',
   },
 ];
 
+const INNER = 'mx-auto max-w-[1240px] px-5 sm:px-8 lg:px-12';
+const BIG = 'text-[42px] leading-[1.04] font-extrabold tracking-[-0.04em] text-balance sm:text-6xl';
+const FOCUS = 'outline-offset-3 focus-visible:outline-3';
+
+function TryIt() {
+  return (
+    <Link
+      href="/login"
+      className={`inline-flex min-h-13 items-center rounded-full bg-landing-sun px-6 font-bold text-landing-forest transition-colors hover:bg-landing-cream focus-visible:outline-landing-cream ${FOCUS}`}
+    >
+      Try it with sample data
+    </Link>
+  );
+}
+
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-city-canvas bg-pixel-grid">
-      <header className="w-full sticky top-0 z-40 bg-city-canvas/90 backdrop-blur-md border-b border-city-border">
-        <div className="max-w-5xl mx-auto flex items-center justify-between px-4 sm:px-8 py-3">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 bg-city-dark rounded flex items-center justify-center shadow-pixel-sm">
-              <span className="text-brand text-xs font-bold">S</span>
-            </div>
-            <span className="font-bold tracking-tight text-lg text-foreground">Switch</span>
-          </div>
-          <nav className="hidden md:flex items-center gap-7 text-sm text-muted-foreground font-medium">
-            <a href="#how-it-works" className="hover:text-foreground transition-colors">How it works</a>
-            <a href="#city" className="hover:text-foreground transition-colors">How the pieces connect</a>
-            <a href="#architecture" className="hover:text-foreground transition-colors">Why it&apos;s safe</a>
-          </nav>
-          <div className="flex items-center gap-3">
-            <Link href="/login" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:inline">
-              Sign in
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex items-center px-4 py-2 text-xs font-semibold text-city-dark bg-brand hover:bg-brand-light active:translate-y-0.5 rounded-xl shadow-pixel-sm border border-city-dark transition-all"
-            >
-              Get started
-            </Link>
-          </div>
-        </div>
+    <div className={`${grotesk.className} bg-landing-forest text-[17px] leading-normal text-landing-cream`}>
+      <header className={`${INNER} flex items-center justify-between pt-6`}>
+        <span className="text-2xl font-extrabold tracking-tight">Switch</span>
+        <Link href="/login" className={`py-2.5 font-medium underline underline-offset-4 hover:text-landing-sun focus-visible:outline-landing-sun ${FOCUS}`}>
+          Sign in
+        </Link>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-8 py-8 space-y-16">
-        {/* Hero */}
-        <section className="relative pt-4">
-          <div className="absolute -top-2 right-2 hidden md:flex flex-col items-center gap-1 animate-bob">
-            <div className="w-6 h-6 bg-brand border-2 border-city-dark rounded-sm flex items-center justify-center text-[10px] font-bold text-city-dark shadow-pixel-sm">
-              ₹
+      <main>
+        <section className={`${INNER} pt-9 pb-16 lg:pt-12 lg:pb-24`}>
+          <div className="mb-10 flex flex-col gap-x-16 gap-y-6 lg:mb-0 lg:flex-row lg:items-end">
+            <h1 className={`${BIG} min-w-0 lg:flex-[1.7] lg:text-[76px]`}>Nine days to payday. {inr(SAFE)} is yours to spend.</h1>
+            <div className="min-w-0 space-y-5 lg:flex-1">
+              <p className="text-[19px] text-landing-soft">Switch finds the bills due before your next salary, so you know what’s really free today.</p>
+              <TryIt />
             </div>
           </div>
+          <PaydayChart />
+        </section>
 
-          <div className="max-w-2xl mb-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-card border border-city-border shadow-pixel-sm mb-3">
-              <PixelDot className="bg-brand animate-pulse" />
-              <span className="text-[10px] font-mono text-foreground tracking-wider">CHECK BEFORE YOU SPEND</span>
-            </div>
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground leading-[1.08]">
-              Know what’s safe to spend until payday.
-            </h1>
-            <p className="text-base text-muted-foreground mt-3 leading-relaxed">
-              Your bank app shows your balance. Switch takes off the bills still to come and the money you never want to
-              touch, then shows you what’s left and how it got there.
+        <section className="bg-landing-sun text-landing-forest">
+          <div className={`${INNER} flex flex-col gap-x-20 gap-y-7 py-16 lg:flex-row lg:items-end lg:py-24`}>
+            <h2 className={`${BIG} min-w-0 lg:flex-[1.5] lg:text-[68px]`}>Your balance will drop by {inr(BILLS_TOTAL)}. This number already knows.</h2>
+            <p className="min-w-0 text-[19px] lg:flex-1">
+              Rent, a loan, electricity, Netflix and a phone recharge all land before payday. Switch spots them from past payments and
+              takes them off on day one, so paying them doesn’t change what’s safe to spend.
             </p>
-            <div className="flex flex-wrap items-center gap-4 mt-5">
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-city-dark bg-brand hover:bg-brand-light active:translate-y-0.5 rounded-xl shadow-pixel-sm border border-city-dark transition-all"
-              >
-                Get started
-                <span aria-hidden>→</span>
-              </Link>
-              <span className="text-xs text-muted-foreground/80">No bank needed to try it: start with sample data.</span>
+          </div>
+        </section>
+
+        <section className="bg-landing-cream text-landing-forest">
+          <div className={`${INNER} py-16 lg:py-24`}>
+            <h2 className="text-[34px] leading-tight font-extrabold tracking-[-0.035em] text-balance lg:text-[54px]">You stay in charge of it.</h2>
+            <div className="mt-9 grid gap-x-14 gap-y-8 md:grid-cols-3">
+              {CONTROLS.map((c) => (
+                <div key={c.title}>
+                  <h3 className="text-[22px] font-bold tracking-tight">{c.title}</h3>
+                  <p className="mt-2 text-lg">{c.text}</p>
+                </div>
+              ))}
             </div>
           </div>
-
-          <HeroDemo />
         </section>
 
-        {/* How it works */}
-        <section id="how-it-works" className="space-y-6">
-          <div className="border-b border-city-border pb-3">
-            <span className="text-[10px] font-mono text-brand-dark bg-brand-mint px-2 py-0.5 rounded border border-brand/30">HOW IT WORKS</span>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground mt-2">From your balance to a straight answer.</h2>
-            <p className="text-sm text-muted-foreground mt-1">Connect a bank or use sample data, check what Switch found, then ask before you buy.</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {['Connect a bank or try sample data', 'Check the bills Switch found', 'Ask “Can I afford this?”'].map((label, i) => (
-              <div key={label} className="flex items-center gap-3 bg-card border border-city-border rounded-xl p-4">
-                <span className="w-7 h-7 rounded-lg bg-brand-subtle border border-brand/30 flex items-center justify-center text-xs font-bold text-brand-dark shrink-0">
-                  {i + 1}
-                </span>
-                <span className="text-sm font-semibold text-foreground">{label}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* City diorama — how the pieces connect */}
-        <section id="city" className="space-y-6">
-          <div className="border-b border-city-border pb-3">
-            <span className="text-[10px] font-mono text-brand-dark bg-brand-mint px-2 py-0.5 rounded border border-brand/30">HOW THE PIECES CONNECT</span>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground mt-2">Three parts, one flow.</h2>
-            <p className="text-sm text-muted-foreground mt-1">Your bank has the transactions, Switch does the sum, and chat explains it.</p>
-          </div>
-          <CityDiorama />
-        </section>
-
-        {/* Architecture pillars */}
-        <section id="architecture" className="space-y-6">
-          <div className="border-b border-city-border pb-3">
-            <span className="text-[10px] font-mono text-brand-dark bg-brand-mint px-2 py-0.5 rounded border border-brand/30">WHY IT&apos;S SAFE</span>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground mt-2">Built to be trusted with your money.</h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {PILLARS.map((p) => (
-              <div key={p.title} className="bg-card border border-city-border hover:border-city-dark rounded-2xl p-5 transition-colors">
-                <span className="text-[11px] font-mono text-brand-dark font-semibold block mb-1">{p.step}</span>
-                <h3 className="text-base font-bold text-foreground mb-2">{p.title}</h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">{p.desc}</p>
-                <div className="mt-4 pt-3 border-t border-city-border flex items-center justify-between text-[11px] font-mono text-muted-foreground/80">
-                  <span>{p.foot[0]}</span>
-                  <span className="text-foreground font-medium">{p.foot[1]}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* CTA */}
-        <section className="relative bg-city-dark text-white rounded-3xl p-8 sm:p-10 overflow-hidden">
-          <div className="absolute inset-0 opacity-10 bg-pixel-checker pointer-events-none" />
-          <div className="relative z-10">
-            <span className="text-[10px] font-mono text-brand bg-brand/20 px-2 py-0.5 rounded border border-brand/40">GET STARTED</span>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-3 max-w-xl">
-              See what’s safe to spend before your next payday.
-            </h2>
-            <Link
-              href="/login"
-              className="inline-flex items-center gap-1.5 mt-5 px-5 py-2.5 text-sm font-semibold rounded-xl text-city-dark bg-brand hover:bg-brand-light border border-city-dark shadow-pixel-sm transition-all active:translate-y-0.5"
-            >
-              Get started
-              <span aria-hidden>→</span>
-            </Link>
+        <section className={`${INNER} flex flex-col gap-x-16 gap-y-7 py-16 lg:flex-row lg:items-end lg:py-24`}>
+          <h2 className={`${BIG} min-w-0 lg:flex-[1.7] lg:text-[76px]`}>How many days until yours?</h2>
+          <div className="min-w-0 space-y-5 lg:flex-1">
+            <p className="text-landing-soft">Real bank connections aren’t live yet. Sign in with your email and start with a sample account.</p>
+            <TryIt />
           </div>
         </section>
       </main>
 
-      <Ticker />
+      <footer className={`${INNER} flex flex-wrap justify-between gap-x-6 gap-y-2 pb-8 text-[15px] text-landing-soft`}>
+        <strong>Switch</strong>
+        <span>Example figures throughout</span>
+      </footer>
     </div>
   );
 }
