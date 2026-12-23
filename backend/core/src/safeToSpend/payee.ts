@@ -97,6 +97,7 @@ export function displayName(words: string[], narration: string): string {
     // The UPI handle usually repeats the name: "CRED CLUB credclub", "MAHESH maheshk".
     .filter((w, i, all) => !all.slice(0, i).some((v) => v.length >= 4 && w.startsWith(v)))
     .slice(0, 3);
+  if (name.join() === 'CARD') return 'Credit card';
   // Short words without a vowel are initials (LIC aside), so they stay in capitals.
   return name.map((w) => (w.length <= 3 && !/[AEOU]/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).join(' ') || 'Unnamed payment';
 }

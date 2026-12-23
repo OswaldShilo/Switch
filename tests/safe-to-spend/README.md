@@ -6,7 +6,8 @@ These evals score that figure on made-up people whose correct answer is known.
 ```bash
 pnpm --filter @switch/tests eval:safe-to-spend               # 10 people used while tuning
 pnpm --filter @switch/tests eval:safe-to-spend --held-back   # 6 people it was not tuned on
-pnpm --filter @switch/tests eval:safe-to-spend --hard        # 4 deliberately awkward people
+pnpm --filter @switch/tests eval:safe-to-spend --hard        # 4 awkward people, used while tuning
+pnpm --filter @switch/tests eval:safe-to-spend --messy-check # 6 awkward people it was not tuned on
 ```
 
 Add `--misses` to see every wrong figure. Add `--baseline` to also score the bank balance alone
@@ -22,17 +23,21 @@ included. Three random versions of each person are asked on five dates.
 
 ## Results, 23 December 2026
 
-| | Bank balance | Main, given names | Safe to spend |
-| --- | --- | --- | --- |
-| Tuning: figure within ₹500 | 22% | 64% | 90% |
-| Tuning: too high | 78% | 28% | 3% |
-| Held-back: figure within ₹500 | 10% | 63% | 84% |
-| Held-back: too high | 90% | 33% | 0% |
-| Hard: figure within ₹500 | 58% | 57% | 75% |
-| Hard: too high | 42% | 40% | 23% |
+Figure within ₹500 of the truth, and how often it was too high (the risky mistake):
 
-"Main, given names" is main's subscription detector, handed the correct payday, the rules and the
-payee names. With names blank, as a real import leaves them, it finds no bills.
+| People | First version | Now | Now, card bill entered |
+| --- | --- | --- | --- |
+| Tuning | 90%, 3% too high | 90%, 3% too high | 96%, 3% too high |
+| Held-back | 84%, 0% too high | 84%, 0% too high | 94%, 0% too high |
+| Awkward, tuned on (`--hard`) | 75%, 23% too high | 80%, 8% too high | 95%, 3% too high |
+| Awkward, not tuned on (`--messy-check`) | 56%, 38% too high | 70%, 9% too high | 94%, 0% too high |
+
+"Card bill entered" is the figure after the person types in the real card amount wherever Switch
+shows an estimate. For comparison, the detector main had before safe to spend scored 63% on the
+held-back people even when handed the payday, rules and payee names.
+
+`--messy-check` was written and committed before the messy-account work and scored once, after the
+code was final.
 
 ## What these numbers don't show
 
@@ -44,9 +49,12 @@ payee names. With names blank, as a real import leaves them, it finds no bills.
 
 ## Known misses
 
-- A landlord who changed UPI accounts under two months ago (one payment isn't a pattern yet).
-- A card paid off in several irregular goes: missed completely.
-- Card bills in general are estimates from past payments, usually on the high side.
-- A salary that will be late can't be foreseen; once it is late, `PAYDAY_LATE` is returned.
+- Card bills can't be worked out from a bank statement, only estimated from past payments, usually
+  on the high side. Entering the real amount fixes this.
+- A new landlord is recognised after one payment only if the amount matches the old rent, or both
+  payments are labelled rent. Until the first payment, the old rent is expected for 10 days.
+- When salary moves around the calendar, rent due near payday can land on the wrong side of it.
+  `PAYDAY_VARIES` is returned.
+- A salary that will be late for the first time can't be foreseen.
 
-Don't tune against the held-back people. If a change is made because of one of them, write new ones.
+Don't tune against the held-back or messy-check people. If a change is made because of one of them, write new ones.
