@@ -1,9 +1,9 @@
-import { Router } from 'express';
+import { asyncRouter } from './asyncRouter.js';
 import { assertAccountOwnership } from '../adapter/accounts.js';
 import { fetchTransactions } from '../adapter/transactions.js';
 import { requireUser } from '../auth/requireUser.js';
 
-export const transactionsRouter = Router();
+export const transactionsRouter = asyncRouter();
 
 transactionsRouter.get('/accounts/:id/transactions', requireUser, async (req, res) => {
   const owns = await assertAccountOwnership(req.params.id, req.userId!);

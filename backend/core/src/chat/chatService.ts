@@ -6,6 +6,7 @@ import { db } from '../db/client.js';
 import { chatMessages } from '../db/schema.js';
 import { OPENROUTER_MODELS } from '../llm/models.js';
 import { CHAT_TOOLS } from './toolRegistry.js';
+import { nextCheck, SAFE_TO_SPEND_PROMPT, SAFE_TO_SPEND_TOOLS, type ChatCheck } from './safeToSpendTools.js';
 import { buildSystemPrompt } from './systemPrompt.js';
 
 const MEMORY_TOOL_NAMES = new Set(['remember', 'recall']);
@@ -190,6 +191,9 @@ export interface ChatTurnResult {
   // This turn as plain text, ready to append to `history` for the next turn of the same
   // session (tool calls/results are not carried over, only what the user saw).
   turn: Anthropic.MessageParam[];
+  // The safe-to-spend figure behind this answer, straight from the calculation. Only set when
+  // the turn worked one out, so the page can show it whatever the model wrote.
+  check?: ChatCheck;
 }
 
 export async function sendChatMessage(
@@ -197,12 +201,15 @@ export async function sendChatMessage(
   message: string,
   // history: earlier turns of the CURRENT session (user/assistant text). Omit it for a
   // stateless turn — that is the "no history" arm of the evaluation.
-  opts: { askClaude?: AskClaudeFn; memoryEnabled?: boolean; history?: Anthropic.MessageParam[] } = {}
+  // safeToSpend: adds the "can I afford this?" tools and their prompt. Off by default so the
+  // paper's evaluation, which calls this function directly, is unchanged; the app turns it on.
+  opts: { askClaude?: AskClaudeFn; memoryEnabled?: boolean; history?: Anthropic.MessageParam[]; safeToSpend?: boolean } = {}
 ): Promise<ChatTurnResult> {
   const askClaude = opts.askClaude ?? askClaudeWithOpenRouter;
   const memoryEnabled = opts.memoryEnabled ?? true;
-  const systemPrompt = buildSystemPrompt(new Date(), memoryEnabled);
-  const chatTools = memoryEnabled ? CHAT_TOOLS : CHAT_TOOLS.filter((t) => !MEMORY_TOOL_NAMES.has(t.name));
+  const systemPrompt = buildSystemPrompt(new Date(), memoryEnabled) + (opts.safeToSpend ? SAFE_TO_SPEND_PROMPT : '');
+  const baseTools = memoryEnabled ? CHAT_TOOLS : CHAT_TOOLS.filter((t) => !MEMORY_TOOL_NAMES.has(t.name));
+  const chatTools = opts.safeToSpend ? [...baseTools, ...SAFE_TO_SPEND_TOOLS] : baseTools;
   const tools: Anthropic.Tool[] = chatTools.map((t) => ({
     name: t.name,
     description: t.description,
@@ -217,11 +224,13 @@ export async function sendChatMessage(
   const toolCalls: string[] = [];
   const servedModels: string[] = [];
   let invalidToolCalls = 0;
+  let check: ChatCheck | undefined;
   const done = (reply: string): ChatTurnResult => ({
     reply,
     toolCalls,
     servedModels,
     invalidToolCalls,
+    ...(check ? { check } : {}),
     turn: [
       { role: 'user', content: message },
       { role: 'assistant', content: reply || '(no reply)' },
@@ -251,6 +260,7 @@ export async function sendChatMessage(
       const tool = chatTools.find((t) => t.name === use.name);
       const result = await runTool(tool, use.name, userId, use.input);
       if (!result.ok && result.error.code === 'INVALID_ARGUMENTS') invalidToolCalls++;
+      if (result.ok) check = nextCheck(check, use.name, result.data);
       toolCalls.push(use.name);
       toolResults.push({
         type: 'tool_result',

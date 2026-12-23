@@ -1,119 +1,82 @@
 import Link from 'next/link';
-import type { SummaryResponse } from '@switch/shared';
+import { AffordCheck } from '@/components/AffordCheck';
+import { SampleButton } from '@/components/SampleButton';
+import { Welcome } from '@/components/Welcome';
+import { WorkingEditor } from '@/components/WorkingEditor';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { apiGet } from '@/lib/apiClient';
-import { getAccessToken, getFirstAccount } from '@/lib/dashboardData';
-import { fetchAnomalies, fetchForecasts } from '@/lib/analysisClient';
-import { MomTrendChart, type MomTrendPoint } from './MomTrendChart';
-import { RunAnalysisButton } from '@/components/RunAnalysisButton';
-import { AnomalyAlerts } from '@/components/AnomalyAlerts';
-import { ForecastCard } from '@/components/ForecastCard';
+import { getAccessToken, getAccounts, getSafeToSpend } from '@/lib/dashboardData';
+import { inr, timeLabel } from '@/lib/format';
+import { CAUTION_TEXT, horizon } from '@/lib/safeToSpend';
 
-function currentMonthRange(): { from: string; to: string } {
-  const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth(), 1);
-  const to = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  return { from: iso(from), to: iso(to) };
-}
-
-function formatInr(amount: string | number | undefined): string {
-  const n = Number(amount ?? 0);
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
-}
-
-export default async function OverviewPage() {
+export default async function HomePage() {
   const accessToken = await getAccessToken();
-  const account = await getFirstAccount(accessToken);
+  const figure = await getSafeToSpend(accessToken);
 
-  if (!account) {
+  if (!figure) {
+    const accounts = await getAccounts(accessToken);
+    if (accounts.length === 0) return <Welcome accessToken={accessToken} />;
     return (
       <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          No connected accounts yet. Connect a bank to see your spending here.
-        </p>
-        <Link href="/dashboard/connect" className={buttonVariants()}>
-          Connect a bank
-        </Link>
+        <h1 className="text-2xl font-semibold">No everyday account yet</h1>
+        <p className="text-sm text-muted-foreground">Safe to spend needs a savings or current account. The ones connected so far are other kinds.</p>
+        <Link href="/dashboard/connect?new=1" className={buttonVariants({ size: 'lg' })}>Connect another bank</Link>
       </div>
     );
   }
 
-  const { from, to } = currentMonthRange();
-  
-  // Parallel fetch: Core backend summary + ML Analytics results
-  const [summary, anomalies, forecasts] = await Promise.all([
-    apiGet<SummaryResponse>(
-      `/api/accounts/${account.accountId}/summary?metrics=income,savings_rate,mom_trend&from=${from}&to=${to}`,
-      accessToken
-    ),
-    fetchAnomalies(account.accountId, accessToken),
-    fetchForecasts(account.accountId, accessToken),
-  ]);
-
-  const income = summary.income as string | undefined;
-  const savingsRate = summary.savingsRate as number | undefined;
-  const momTrendRaw = (summary.momTrend as Array<{ month: string; total: string }> | undefined) ?? [];
-  const momTrend: MomTrendPoint[] = momTrendRaw.map((r) => ({ month: r.month, total: Number(r.total) }));
+  const afterUsual = figure.available - figure.usualSpending;
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Overview</h1>
-          <p className="text-sm text-muted-foreground">
-            {account.bank} · {account.maskedNumber}
-          </p>
+    <div className="space-y-6">
+      {figure.sample && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
+          <p>This is sample data, not your money.</p>
+          <div className="flex flex-wrap gap-2">
+            {figure.cautions.includes('BALANCE_OLD') && <SampleButton accessToken={accessToken} label="Start the sample over" goTo="/dashboard" variant="outline" />}
+            <Link href="/dashboard/connect" className={buttonVariants({ variant: 'outline', size: 'lg' })}>Connect a bank</Link>
+          </div>
         </div>
-        <RunAnalysisButton accountId={account.accountId} accessToken={accessToken} />
-      </div>
+      )}
 
-      {/* ML Anomaly Alerts Banner */}
-      <AnomalyAlerts anomalies={anomalies} />
+      <section className="rounded-2xl border border-city-dark bg-card p-5 shadow-pixel-sm sm:p-7">
+        <h1 className="text-sm font-medium text-muted-foreground">Safe to spend {horizon(figure)}</h1>
+        <p className="mt-1 text-5xl font-bold tracking-tight tabular-nums sm:text-6xl">{inr(figure.safeToSpend)}</p>
+        {figure.shortBy > 0 && <p className="mt-2 font-medium text-destructive">Your bills and rules come to {inr(figure.shortBy)} more than your balance.</p>}
+        <p className="mt-2 text-xs text-muted-foreground">Balance as of {timeLabel(figure.balanceFetchedAt)}</p>
 
-      {/* Financial KPIs */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>Balance</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-semibold">{formatInr(account.balance)}</p>
-          </CardContent>
+        <div className="mt-5 border-t border-border pt-4 text-sm">
+          <p>
+            Your usual spending over this time is about <strong className="tabular-nums">{inr(figure.usualSpending)}</strong>, for things like food and travel. It isn’t taken off above.
+          </p>
+          {figure.shortBy === 0 && (
+            <p className="mt-1 text-muted-foreground">
+              {afterUsual >= 0 ? `Spend as usual and about ${inr(afterUsual)} would be spare.` : `Spend as usual and you’d run about ${inr(-afterUsual)} short.`}
+            </p>
+          )}
+        </div>
+        {figure.cautions.length > 0 && (
+          <ul className="mt-4 list-disc space-y-1 pl-4 text-sm text-amber-800">
+            {figure.cautions.map((c) => <li key={c}>{CAUTION_TEXT[c]}</li>)}
+          </ul>
+        )}
+      </section>
+
+      <div className="grid items-start gap-6 lg:grid-cols-5">
+        <Card className="lg:col-span-3">
+          <CardHeader><CardTitle>How it’s worked out</CardTitle></CardHeader>
+          <CardContent><WorkingEditor figure={figure} accessToken={accessToken} /></CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Income this month</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-semibold">{income ? formatInr(income) : '—'}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Savings rate</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-semibold">
-              {savingsRate !== undefined ? `${Math.round(savingsRate * 100)}%` : '—'}
+        <Card className="order-first lg:order-none lg:col-span-2">
+          <CardHeader><CardTitle>Can I afford this?</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <AffordCheck available={figure.available} accessToken={accessToken} />
+            <p className="text-xs text-muted-foreground">
+              Want to talk it through? <Link href="/dashboard/chat" className="underline underline-offset-2">Ask in chat</Link>
             </p>
           </CardContent>
         </Card>
       </div>
-
-      {/* ML Forecast Card */}
-      <ForecastCard forecasts={forecasts} />
-
-      {/* Historical Trend Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Spending trend (month over month)</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <MomTrendChart data={momTrend} />
-        </CardContent>
-      </Card>
     </div>
   );
 }

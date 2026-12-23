@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { apiErrorHandler } from './asyncRouter.js';
 import { accountsRouter } from './accounts.js';
 import { analysisRouter } from './analysis.js';
 import { banksRouter } from './banks.js';
@@ -6,6 +7,8 @@ import { chatRouter } from './chat.js';
 import { connectorTokensRouter } from './connectorTokens.js';
 import { consentsRouter } from './consents.js';
 import { memoriesRouter } from './memories.js';
+import { safeToSpendRouter } from './safeToSpend.js';
+import { sampleDataRouter } from './sampleData.js';
 import { summaryRouter } from './summary.js';
 import { transactionsRouter } from './transactions.js';
 
@@ -17,5 +20,8 @@ apiRouter.use(chatRouter);
 apiRouter.use(connectorTokensRouter);
 apiRouter.use(consentsRouter);
 apiRouter.use(memoriesRouter);
+apiRouter.use(safeToSpendRouter);
+apiRouter.use(sampleDataRouter);
 apiRouter.use(summaryRouter);
 apiRouter.use(transactionsRouter);
+apiRouter.use(apiErrorHandler);

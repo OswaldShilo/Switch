@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { PixelDot } from '@/components/PixelDot';
 import { triggerAllPipelines } from '@/lib/analysisClient';
 
-export function RunAnalysisButton({ accountId, accessToken }: { accountId: string; accessToken: string }) {
+export function RunAnalysisButton({ accountIds, accessToken }: { accountIds: string[]; accessToken: string }) {
   const [running, setRunning] = useState(false);
   const [statusText, setStatusText] = useState<string | null>(null);
   const router = useRouter();
@@ -15,7 +15,7 @@ export function RunAnalysisButton({ accountId, accessToken }: { accountId: strin
     try {
       setRunning(true);
       setStatusText('Running ML Pipelines...');
-      await triggerAllPipelines(accountId, accessToken);
+      await Promise.all(accountIds.map((id) => triggerAllPipelines(id, accessToken)));
       setStatusText('Insights Updated!');
       setTimeout(() => setStatusText(null), 2500);
       router.refresh();

@@ -18,7 +18,7 @@ export default async function ConnectPage({
   // Post-login landing spot per the product flow (landing -> signup -> connect -> dashboard):
   // skip straight to the dashboard if the user already has an active connection, unless they
   // navigated here explicitly to add another bank (?new=1, used by the dashboard nav link).
-  const hasActiveConnection = consents.some((c) => c.status === 'ACTIVE');
+  const hasActiveConnection = consents.some((c) => c.status === 'ACTIVE' && c.fipId !== 'sample');
   const params = await searchParams;
   if (hasActiveConnection && params.new !== '1') {
     redirect('/dashboard');
@@ -29,7 +29,7 @@ export default async function ConnectPage({
       <div>
         <h1 className="text-2xl font-semibold">Connect a bank account</h1>
         <p className="text-sm text-muted-foreground">
-          Link a bank via the Account Aggregator consent flow so Switch can see your transactions.
+          You approve what your bank shares through India’s Account Aggregator network. Switch can read it but can’t move money.
         </p>
       </div>
 
