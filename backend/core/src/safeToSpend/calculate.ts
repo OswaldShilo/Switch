@@ -1,5 +1,5 @@
 import { median, toDay, toIso } from './dates.js';
-import { dueDates, findBills, findPayday, removeOwnTransfers } from './recurring.js';
+import { dueDates, findBills, findPayday, removeOwnTransfers, stillToCome } from './recurring.js';
 import type { BillLine, Caution, RecurringBill, SafeToSpend, SafeToSpendInput } from './types.js';
 
 /** How far ahead to look when there is no payday to aim for: 30 days, counting today. */
@@ -11,6 +11,7 @@ const rupees = (n: number) => Math.round(n * 100) / 100;
 const mentions = (text: string, match?: string | null) => !!match && text.toUpperCase().includes(match.toUpperCase());
 
 function why(b: RecurringBill): string {
+  if (b.tookOverFrom) return `Looks like it replaced ${b.tookOverFrom}, which stopped: a similar amount, around the same day. Last paid on ${b.lastPaid}.`;
   if (b.timesPaid === 1) return `Paid once, about a year ago, on ${b.lastPaid}. It may be yearly.`;
   const rhythm = b.every.unit === 'days' ? `every ${b.every.count} days` : b.every.count === 1 ? `monthly, around day ${b.dayOfMonth}` : `every ${b.every.count} months`;
   const amount = b.estimated ? ' The amount changes, so this is a careful estimate.' : '';
@@ -23,22 +24,39 @@ export function safeToSpend(input: SafeToSpendInput): SafeToSpend {
   const today = toDay(asOf);
 
   const payday = findPayday(transactions, asOf);
-  const until = !payday ? toIso(today + NO_PAYDAY_DAYS) : payday.late ? toIso(today + LATE_PAYDAY_DAYS) : payday.next;
+  const until = !payday ? toIso(today + NO_PAYDAY_DAYS) : payday.late ? toIso(today + LATE_PAYDAY_DAYS) : payday.latest;
+  const first = transactions.reduce((min, t) => (t.date < min ? t.date : min), asOf);
   const cycleStart = payday?.last ?? `${asOf.slice(0, 7)}-01`;
 
-  const found = findBills(transactions, asOf);
+  const { bills: regular, irregular } = findBills(transactions, asOf);
+  const found = [...regular, ...irregular];
   const earmarks = rules.filter((r) => r.kind === 'set_aside' && r.match);
-  const bills: BillLine[] = found
-    .filter((b) => !ignoredBills.includes(b.id))
+  const counts = (b: RecurringBill) =>
+    !ignoredBills.includes(b.id) &&
     // A payment covered by a rule is held once, by the rule.
-    .filter((b) => !earmarks.some((r) => mentions(b.payeeText, r.match)))
+    !earmarks.some((r) => mentions(b.payeeText, r.match)) &&
+    // The person has told us the real amount.
+    !addedBills.some((a) => a.replaces === b.id && a.dueDate >= asOf);
+  const bills: BillLine[] = regular.filter(counts)
     .flatMap((b) => dueDates(b, asOf, until).map((d) => ({
       billId: b.id, name: b.name, kind: b.kind, dueDate: d.date, amount: b.amount,
       estimated: b.estimated, overdue: d.overdue, confidence: b.confidence, why: why(b),
     })));
-  for (const a of addedBills) {
-    if (a.dueDate < asOf || a.dueDate > until) continue;
-    bills.push({ billId: `added-${a.id}`, name: a.name, kind: 'other', dueDate: a.dueDate, amount: a.amount, estimated: false, overdue: false, confidence: 'high', why: 'You added this bill.' });
+  for (const b of irregular.filter(counts)) {
+    const rest = stillToCome(b, asOf, until, first);
+    if (!rest) continue;
+    bills.push({
+      billId: b.id, name: b.name, kind: b.kind, dueDate: rest.date, amount: rest.amount, estimated: true, overdue: false, confidence: b.confidence,
+      why: `Paid in several goes, on no fixed day, last on ${b.lastPaid}. This is about what you usually still pay between now and then.`,
+    });
+  }
+  for (const added of addedBills) {
+    if (added.dueDate < asOf || added.dueDate > until) continue;
+    const real = found.find((b) => b.id === added.replaces);
+    const paid = real?.payments.filter((t) => t.date >= (added.enteredOn ?? asOf)).reduce((s, t) => s + t.amount, 0) ?? 0;
+    const a = { ...added, amount: rupees(added.amount - paid) };
+    if (a.amount <= 0) continue;
+    bills.push({ billId: `added-${a.id}`, name: a.name, kind: real?.kind ?? 'other', dueDate: a.dueDate, amount: a.amount, estimated: false, overdue: false, confidence: 'high', why: a.replaces ? (paid ? `You entered this amount. ₹${paid} has been paid since.` : 'You entered this amount.') : 'You added this bill.' });
   }
   bills.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.amount - a.amount);
 
@@ -55,10 +73,10 @@ export function safeToSpend(input: SafeToSpendInput): SafeToSpend {
   const available = rupees(balance - billsTotal - rulesTotal);
   const balanceAsOf = accounts.map((a) => a.fetchedAt).sort()[0] ?? asOf;
 
-  const first = transactions.reduce((min, t) => (t.date < min ? t.date : min), asOf);
   const cautions: Caution[] = [];
   if (!payday) cautions.push('PAYDAY_UNKNOWN');
   if (payday?.late) cautions.push('PAYDAY_LATE');
+  if (payday && !payday.late && payday.varies) cautions.push('PAYDAY_VARIES');
   if (today - toDay(first) < 100) cautions.push('SHORT_HISTORY');
   if (today - toDay(balanceAsOf) > 1) cautions.push('BALANCE_OLD');
   if (bills.some((b) => b.overdue)) cautions.push('BILL_OVERDUE');

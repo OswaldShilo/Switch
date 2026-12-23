@@ -6,7 +6,7 @@ import { HELD_BACK_PEOPLE } from './mock/heldBack.js';
 import { MESSY_CHECK_PEOPLE } from './mock/messyCheck.js';
 import { PEOPLE } from './mock/people.js';
 import { scoreCase, summarize, type CaseScore, type Summary } from './score.js';
-import { bankBalance, current, oldDetector } from './versions.js';
+import { bankBalance, cardEntered, current, oldDetector } from './versions.js';
 
 // Scores safe-to-spend on mock people. No database, network or model needed.
 //
@@ -38,6 +38,7 @@ if (has('baseline')) {
 }
 const now = cases.map((c) => scoreCase(c, current(c)));
 results.push(['Safe to spend', now]);
+results.push(['Card bill entered', cases.map((c) => scoreCase(c, cardEntered(c)))]);
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '-');
 const rows: [string, (s: Summary) => string][] = [

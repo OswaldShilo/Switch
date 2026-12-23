@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseFinvuAccountXml } from '../../backend/core/src/adapter/finvuXml.js';
-import { canAfford, safeToSpend, type SafeToSpendInput } from '../../backend/core/src/safeToSpend/index.js';
+import { canAfford, safeToSpend, type SafeToSpend, type SafeToSpendInput } from '../../backend/core/src/safeToSpend/index.js';
 import type { MockCase } from './mock/types.js';
 import type { Answer, Version } from './score.js';
 
@@ -21,8 +21,20 @@ export function importCase(c: MockCase): SafeToSpendInput {
 /** What a bank app tells you: the balance. */
 export const bankBalance: Version = (c) => ({ payday: null, bills: [], safeToSpend: c.truth.balance });
 
-export const current: Version = (c) => {
-  const r = safeToSpend(importCase(c));
+export const current: Version = (c) => answer(safeToSpend(importCase(c)));
+
+/** The same, after the person types in the card bill they can see in their card app. */
+export const cardEntered: Version = (c) => {
+  const input = importCase(c);
+  const estimates = safeToSpend(input).bills.filter((b) => b.kind === 'card' && b.estimated);
+  const addedBills = estimates.flatMap((b, i) => {
+    const real = c.truth.bills.filter((t) => t.kind === 'card');
+    return i > 0 || !real.length ? [] : [{ id: `c${i}`, name: b.name, amount: real.reduce((s, t) => s + t.amount, 0), dueDate: real[0].dueDate, replaces: b.billId, enteredOn: c.asOf }];
+  });
+  return answer(safeToSpend({ ...input, addedBills }));
+};
+
+const answer = (r: SafeToSpend): Answer => {
   return {
     payday: r.payday,
     bills: r.bills.map((b) => ({ name: b.name, dueDate: b.dueDate, amount: b.amount })),

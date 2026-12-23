@@ -8,7 +8,7 @@ import { addSpendingRule, canAffordForUser, todayInIndia } from '../../backend/c
 import { getOrCreateUserByEmail } from '../../backend/core/src/adapter/users.js';
 import { sendChatMessage, type AskClaudeFn } from '../../backend/core/src/chat/chatService.js';
 import { db, pool } from '../../backend/core/src/db/client.js';
-import { accounts, auditLog, chatMessages, consents, spendingRules, transactions, users } from '../../backend/core/src/db/schema.js';
+import { accounts, auditLog, billCorrections, chatMessages, consents, spendingRules, transactions, users } from '../../backend/core/src/db/schema.js';
 import { apiRouter } from '../../backend/core/src/rest/router.js';
 
 const SECRET = 'test-secret-for-safe-to-spend';
@@ -27,6 +27,7 @@ async function clean(email: string) {
   if (accs.length) await db.delete(transactions).where(inArray(transactions.accountId, accs));
   await db.delete(accounts).where(eq(accounts.userId, id));
   await db.delete(consents).where(eq(consents.userId, id));
+  await db.delete(billCorrections).where(eq(billCorrections.userId, id));
   await db.delete(spendingRules).where(eq(spendingRules.userId, id));
   await db.delete(chatMessages).where(eq(chatMessages.userId, id));
   await db.delete(auditLog).where(eq(auditLog.userId, id));
@@ -72,6 +73,17 @@ describe('safe-to-spend API', () => {
     expect((await request(app).delete(`/api/spending-rules/${made.body.id}`).set(auth(EMAIL))).status).toBe(200);
     const yes = await request(app).get('/api/safe-to-spend?price=15000').set(auth(EMAIL));
     expect(yes.body.answer).not.toBe('no');
+  });
+
+  it('swaps an estimate for the amount the person enters, keeping only the latest, and can undo it', async () => {
+    const { billId } = (await request(app).get('/api/safe-to-spend').set(auth(EMAIL))).body.bills[0];
+    const enter = (amount: number) => request(app).post('/api/bills').set(auth(EMAIL)).send({ name: 'Phone', amount, due_date: today, bill_id: billId });
+    expect((await enter(400)).status).toBe(201);
+    const { body } = await enter(500);
+    const figure = await request(app).get('/api/safe-to-spend').set(auth(EMAIL));
+    expect(figure.body).toMatchObject({ billsTotal: 500, bills: [{ billId: `added-${body.id}`, amount: 500, estimated: false }] });
+    expect((await request(app).delete(`/api/bills/${body.id}`).set(auth(EMAIL))).status).toBe(200);
+    expect((await request(app).get('/api/safe-to-spend').set(auth(EMAIL))).body.billsTotal).toBe(349);
   });
 
   it('refuses bad input, strangers and people with no account', async () => {
