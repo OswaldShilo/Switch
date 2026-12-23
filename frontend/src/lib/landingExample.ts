@@ -17,7 +17,7 @@ export const BUYS = [
   { name: 'Jacket', price: 4000 },
   { name: 'Weekend trip', price: 13000 },
   { name: 'New phone', price: 20000 },
-];
+] as const;
 
 export const BILLS_TOTAL = BILLS.reduce((sum, b) => sum + b.amount, 0);
 export const SAFE = BALANCE - BILLS_TOTAL - KEEP;

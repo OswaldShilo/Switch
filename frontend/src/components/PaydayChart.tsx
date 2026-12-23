@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { DebitCard, Notes, PURCHASE_STICKERS } from '@/components/stickers';
 import { inr } from '@/lib/format';
 import { BALANCE, BILLS, BUYS, DAYS_TO_PAYDAY, KEEP, SAFE, USUAL } from '@/lib/landingExample';
 
@@ -28,12 +29,18 @@ function answer(price: number) {
 
 export function PaydayChart() {
   const [picked, setPicked] = useState(0);
-  const { price } = BUYS[picked];
+  const { name, price } = BUYS[picked];
+  const Purchase = PURCHASE_STICKERS[name];
   const { word, text } = answer(price);
 
   return (
     <div>
       {/* The list below says the same thing in words, so screen readers skip the drawing. */}
+      <div className="relative">
+        {/* These sit in the empty space the falling balance leaves behind. */}
+        <DebitCard className="absolute -top-3 right-0 w-[30%] rotate-8 sm:w-40 lg:top-6 lg:right-[1%] lg:w-52" />
+        <Notes className="absolute -top-4 right-[27%] w-[40%] -rotate-3 sm:right-[24%] sm:w-52 lg:top-7 lg:right-[18%] lg:w-[270px]" />
+      </div>
       <div aria-hidden className="grid grid-cols-10 gap-x-[3px] lg:gap-x-2">
         {days.map(({ day, bill, owed }) => (
           <div key={day} className="min-w-0">
@@ -90,9 +97,10 @@ export function PaydayChart() {
             ))}
           </div>
         </div>
-        <div role="status" className="flex min-w-0 flex-col gap-x-7 gap-y-2 sm:flex-row sm:items-baseline lg:min-h-24 lg:flex-1">
+        <div role="status" className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-4 lg:flex-[1.5] lg:flex-nowrap">
+          <Purchase className="h-32 shrink-0 -rotate-6 lg:h-36" />
           <strong className="text-6xl leading-none font-extrabold tracking-[-0.04em] lg:text-[80px]">{word}</strong>
-          <p className="max-w-sm text-xl">{text}</p>
+          <p className="w-full max-w-sm text-xl sm:w-auto sm:flex-1">{text}</p>
         </div>
       </div>
     </div>

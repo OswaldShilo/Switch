@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PaydayChart } from '@/components/PaydayChart';
+import { Calendar, Chai, Coins, PowerBill, RentReceipt, ShopQr } from '@/components/stickers';
 import { inr } from '@/lib/format';
 import { BILLS_TOTAL, SAFE } from '@/lib/landingExample';
 import { landingFont } from '@/lib/landingFont';
@@ -51,18 +52,30 @@ export default function LandingPage() {
         </section>
 
         <section className="bg-landing-sun text-landing-forest">
-          <div className={`${INNER} flex flex-col gap-x-20 gap-y-7 py-16 lg:flex-row lg:items-end lg:py-24`}>
+          <div className={`${INNER} flex flex-col gap-x-20 gap-y-7 py-16 lg:flex-row lg:items-center lg:py-24`}>
             <h2 className={`${BIG} min-w-0 lg:flex-[1.5] lg:text-[68px]`}>Your balance will drop by {inr(BILLS_TOTAL)}. This number already knows.</h2>
-            <p className="min-w-0 text-[19px] lg:flex-1">
-              Rent, a loan, electricity, Netflix and a phone recharge all land before payday. Switch spots them from past payments and
-              takes them off on day one, so paying them doesn’t change what’s safe to spend.
-            </p>
+            <div className="min-w-0 lg:flex-1">
+              <div className="mb-6 flex items-end pl-2 lg:mb-9">
+                <RentReceipt className="w-32 -rotate-7 lg:w-44" />
+                <PowerBill className="-ml-1 w-44 rotate-5 lg:w-60" />
+              </div>
+              <p className="text-[19px]">
+                Rent, a loan, electricity, Netflix and a phone recharge all land before payday. Switch spots them from past payments and
+                takes them off on day one, so paying them doesn’t change what’s safe to spend.
+              </p>
+            </div>
           </div>
         </section>
 
         <section className="bg-landing-cream text-landing-forest">
           <div className={`${INNER} py-16 lg:py-24`}>
-            <h2 className="text-[34px] leading-tight font-extrabold tracking-[-0.035em] text-balance lg:text-[54px]">You stay in charge of it.</h2>
+            <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+              <h2 className="text-[34px] leading-tight font-extrabold tracking-[-0.035em] text-balance lg:text-[54px]">You stay in charge of it.</h2>
+              <div className="relative flex items-end pr-4 md:-mt-36 lg:-mt-44">
+                <ShopQr className="w-32 -rotate-5 lg:w-40" />
+                <Chai className="-ml-2 w-20 rotate-4 lg:w-26" />
+              </div>
+            </div>
             <div className="mt-9 grid gap-x-14 gap-y-8 md:grid-cols-3">
               {CONTROLS.map((c) => (
                 <div key={c.title}>
@@ -74,9 +87,13 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className={`${INNER} flex flex-col gap-x-16 gap-y-7 py-16 lg:flex-row lg:items-end lg:py-24`}>
+        <section className={`${INNER} flex flex-col gap-x-16 gap-y-7 py-16 lg:flex-row lg:items-center lg:py-24`}>
           <h2 className={`${BIG} min-w-0 lg:flex-[1.7] lg:text-[76px]`}>How many days until yours?</h2>
           <div className="min-w-0 space-y-5 lg:flex-1">
+            <div className="flex items-end pb-2">
+              <Calendar className="w-36 -rotate-6 lg:w-48" />
+              <Coins className="-ml-3 w-36 rotate-3 lg:w-48" />
+            </div>
             <p className="text-landing-soft">Real bank connections aren’t live yet. Sign in with your email and start with a sample account.</p>
             <TryIt />
           </div>
