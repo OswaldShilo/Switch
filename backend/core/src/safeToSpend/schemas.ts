@@ -14,6 +14,7 @@ export const addBillSchema = z.object({
   name: z.string().trim().min(1).max(80).describe('What the payment is for, in the user\'s words'),
   amount: z.number().positive().max(100_000_000).describe('Rupees'),
   due_date: isoDate.describe('YYYY-MM-DD'),
+  bill_id: z.string().min(1).max(200).optional().describe('billId from the working, when this is the real amount for a bill Switch has only estimated'),
 });
 export const ignoreBillSchema = z.object({
   bill_id: z.string().min(1).max(200).describe('billId from the working'),

@@ -63,7 +63,7 @@ export function groupByPayee<T extends MoneyTransaction>(txns: T[]): { words: st
 
 const KINDS: [BillKind, RegExp][] = [
   ['insurance', /INSURANCE|\bLIC OF|\bLIC\b(?! HOUS)|PREMIUM|\bPOLICY/],
-  ['card', /CREDIT ?CARD|\bCRED\b|\bCARDS?\b|\bCC ?(BILL|PAY)/],
+  ['card', /CREDIT ?CARD|\bCRED\b|LAZYPAY|PAY ?LATER|\bSIMPL\b|ONECARD|\bCARDS?\b|\bCC ?(BILL|PAY)/],
   ['loan', /\bEMI\b|LOAN|FINANCE|FINSERV|HOUSING FIN|CREDILA|HOME CREDIT|TATA CAPITAL|LENDING/],
   ['investment', /\bSIP\b|MUTUAL|CLEARING CORP|\bCHITS?\b|\bPPF\b|\bNPS\b/],
   ['internet', /FIBER|FIBRE|BROADBAND|HATHWAY|XSTREAM|\bWIFI\b/],
@@ -80,6 +80,10 @@ export function billKind(text: string): BillKind {
   return KINDS.find(([, re]) => re.test(t))?.[0] ?? 'other';
 }
 
+/** Money owed for earlier spending. Narrower than the 'card' kind, which a metro card would match. */
+export const isCredit = (text: string): boolean =>
+  /CREDIT ?CARD|\bCRED\b|LAZYPAY|PAY ?LATER|\bSIMPL\b|ONECARD|SBI ?CARD|\bCC ?(BILL|PAY)/.test(text.toUpperCase().replace(/[^A-Z0-9]+/g, ' '));
+
 /** Collected by a standing instruction, so it will be taken whether or not anyone remembers. */
 export const isMandate = (narration: string): boolean => /(^|[^A-Z])(ACH ?-?D?R?|NACH|ECS|E?MANDATE|SI|VSI|AUTOPAY)([^A-Z]|$)/i.test(narration);
 export const isBillPay = (narration: string): boolean => /BBPS|BILL ?PAY|BILLDESK|(^|[^A-Z])BIL[^A-Z]/i.test(narration);
@@ -88,6 +92,12 @@ export const isCash = (narration: string): boolean => /(^|[^A-Z])(ATM|NWD|CASH)(
 export function displayName(words: string[], narration: string): string {
   // Keep the order the bank printed them in.
   const upper = narration.toUpperCase();
-  const name = [...words].sort((a, b) => upper.indexOf(a) - upper.indexOf(b)).slice(0, 3);
-  return name.map((w) => (w.length <= 3 ? w : w[0] + w.slice(1).toLowerCase())).join(' ') || 'Unnamed payment';
+  const name = [...words]
+    .sort((a, b) => upper.indexOf(a) - upper.indexOf(b))
+    // The UPI handle usually repeats the name: "CRED CLUB credclub", "MAHESH maheshk".
+    .filter((w, i, all) => !all.slice(0, i).some((v) => v.length >= 4 && w.startsWith(v)))
+    .slice(0, 3);
+  if (name.join() === 'CARD') return 'Credit card';
+  // Short words without a vowel are initials (LIC aside), so they stay in capitals.
+  return name.map((w) => (w.length <= 3 && !/[AEOU]/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).join(' ') || 'Unnamed payment';
 }

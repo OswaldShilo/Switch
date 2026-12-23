@@ -37,7 +37,7 @@ safeToSpendRouter.post('/bills', requireUser, async (req, res) => {
     res.status(400).json({ error: 'due_date: must be today or later' });
     return;
   }
-  res.status(201).json(await addBill(req.userId!, { name: bill.data.name, amount: bill.data.amount, dueDate: bill.data.due_date }));
+  res.status(201).json(await addBill(req.userId!, { name: bill.data.name, amount: bill.data.amount, dueDate: bill.data.due_date, billId: bill.data.bill_id }));
 });
 
 // "That isn't a bill"

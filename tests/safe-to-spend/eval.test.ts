@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCases } from './mock/generate.js';
 import { HELD_BACK_PEOPLE } from './mock/heldBack.js';
+import { MESSY_CHECK_PEOPLE } from './mock/messyCheck.js';
 import { PEOPLE } from './mock/people.js';
 import { scoreCase, summarize } from './score.js';
 import { bankBalance, current } from './versions.js';
@@ -11,6 +12,7 @@ describe('safe-to-spend on mock people', () => {
   it.each([
     ['tuning', PEOPLE, 1, 0.86, 0.05],
     ['held-back', HELD_BACK_PEOPLE, 11, 0.78, 0.02],
+    ['messy', MESSY_CHECK_PEOPLE, 31, 0.6, 0.16],
   ] as const)('%s people stay above the floor', (_name, people, seed, right, tooHigh) => {
     const s = summarize(buildCases([...people], [seed]).map((c) => scoreCase(c, current(c))));
     expect(s.right / s.cases).toBeGreaterThanOrEqual(right);
