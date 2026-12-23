@@ -1,9 +1,9 @@
-import { Router } from 'express';
+import { asyncRouter } from './asyncRouter.js';
 import { deleteMemory } from '../adapter/memory.js';
 import { requireUser } from '../auth/requireUser.js';
 import { recallTool } from '../mcp/tools/memory.js';
 
-export const memoriesRouter = Router();
+export const memoriesRouter = asyncRouter();
 
 memoriesRouter.get('/memories', requireUser, async (req, res) => {
   const result = await recallTool(req.userId!, { limit: 100 });

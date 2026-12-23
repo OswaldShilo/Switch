@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { asyncRouter } from './asyncRouter.js';
 import {
   createConnectorToken,
   listConnectorTokensForUser,
@@ -6,7 +6,7 @@ import {
 } from '../auth/connectorToken.js';
 import { requireUser } from '../auth/requireUser.js';
 
-export const connectorTokensRouter = Router();
+export const connectorTokensRouter = asyncRouter();
 
 // Token management stays behind the existing Supabase-authenticated requireUser —
 // only /mcp itself uses the bearer connector tokens minted here.

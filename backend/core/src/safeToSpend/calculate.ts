@@ -38,7 +38,7 @@ export function safeToSpend(input: SafeToSpendInput): SafeToSpend {
     })));
   for (const a of addedBills) {
     if (a.dueDate < asOf || a.dueDate > until) continue;
-    bills.push({ billId: `added-${a.name}`, name: a.name, kind: 'other', dueDate: a.dueDate, amount: a.amount, estimated: false, overdue: false, confidence: 'high', why: 'You added this bill.' });
+    bills.push({ billId: `added-${a.id}`, name: a.name, kind: 'other', dueDate: a.dueDate, amount: a.amount, estimated: false, overdue: false, confidence: 'high', why: 'You added this bill.' });
   }
   bills.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || b.amount - a.amount);
 

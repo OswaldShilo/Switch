@@ -1,7 +1,8 @@
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import type { AccountDto } from '@switch/shared';
-import { apiGet } from './apiClient';
+import { ApiError, apiGet } from './apiClient';
+import type { SafeToSpend } from './safeToSpend';
 import { getSupabaseServerClient } from './supabaseServer';
 
 // Every /dashboard/* navigation was independently re-authenticating twice:
@@ -20,11 +21,7 @@ const getSession = cache(async () => {
   return session;
 });
 
-// Shared by every /dashboard/* server component: resolve the signed-in user's
-// access token, then their first (only, for this demo) account. Re-fetching
-// /api/accounts per page is simpler than threading a React context through
-// the layout, and cheap enough at this scale (spec's own M3 plan calls this
-// out as "simplicity over cleverness at this scale").
+// Shared by every /dashboard/* server component.
 export async function getAccessToken(): Promise<string> {
   const session = await getSession();
   if (!session) {
@@ -40,7 +37,14 @@ export async function getSessionEmail(): Promise<string | undefined> {
   return session?.user?.email;
 }
 
-export async function getFirstAccount(accessToken: string): Promise<AccountDto | null> {
-  const accounts = await apiGet<AccountDto[]>('/api/accounts', accessToken);
-  return accounts[0] ?? null;
+/** The figure, or null when no savings or current account is connected. */
+export async function getSafeToSpend(accessToken: string): Promise<SafeToSpend | null> {
+  try {
+    return await apiGet<SafeToSpend>('/api/safe-to-spend', accessToken);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'NO_ACCOUNTS') return null;
+    throw err;
+  }
 }
+
+export const getAccounts = (accessToken: string) => apiGet<AccountDto[]>('/api/accounts', accessToken);

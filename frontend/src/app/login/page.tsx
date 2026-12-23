@@ -23,7 +23,7 @@ export default function LoginPage() {
         if (window.location.search) {
           window.history.replaceState(null, '', window.location.pathname);
         }
-        router.replace('/dashboard/connect');
+        router.replace('/dashboard');
         return;
       }
       setStatus('idle');

@@ -78,7 +78,7 @@ export interface SafeToSpendInput {
   /** ids of bills the person says are not bills */
   ignoredBills?: string[];
   /** bills the person added because Switch can't see them */
-  addedBills?: { name: string; amount: number; dueDate: string }[];
+  addedBills?: { id: string; name: string; amount: number; dueDate: string }[];
 }
 
 export interface SafeToSpend {

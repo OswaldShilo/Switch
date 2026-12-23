@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { asyncRouter } from './asyncRouter.js';
 import { assertAccountOwnership } from '../adapter/accounts.js';
 import { requireUser } from '../auth/requireUser.js';
 
@@ -11,13 +11,18 @@ import { requireUser } from '../auth/requireUser.js';
 const ANALYSIS_SERVICE_URL = process.env.ANALYSIS_SERVICE_URL || 'http://127.0.0.1:8000';
 const INTERNAL_SERVICE_KEY = process.env.INTERNAL_SERVICE_KEY;
 
-export const analysisRouter = Router();
+export const analysisRouter = asyncRouter();
 
 async function proxyToAnalysis(path: string, init: RequestInit = {}) {
-  return fetch(`${ANALYSIS_SERVICE_URL}${path}`, {
-    ...init,
-    headers: { ...(init.headers ?? {}), 'X-Internal-Key': INTERNAL_SERVICE_KEY ?? '' },
-  });
+  try {
+    return await fetch(`${ANALYSIS_SERVICE_URL}${path}`, {
+      ...init,
+      headers: { ...(init.headers ?? {}), 'X-Internal-Key': INTERNAL_SERVICE_KEY ?? '' },
+    });
+  } catch {
+    // The analysis service is optional; the pages hide its cards when it isn't running.
+    return Response.json({ error: 'The analysis service is not running' }, { status: 503 });
+  }
 }
 
 async function requireOwnedAccount(accountId: string, userId: string, res: import('express').Response) {

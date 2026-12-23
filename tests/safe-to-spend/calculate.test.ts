@@ -57,7 +57,7 @@ describe('safeToSpend', () => {
 
   it('lets the person remove a wrong bill and add a missing one', () => {
     const id = safeToSpend(input()).bills[0].billId;
-    const r = safeToSpend(input({ ignoredBills: [id], addedBills: [{ name: 'Card bill', amount: 7500, dueDate: '2026-12-18' }] }));
+    const r = safeToSpend(input({ ignoredBills: [id], addedBills: [{ id: 'c1', name: 'Card bill', amount: 7500, dueDate: '2026-12-18' }] }));
     expect(r.bills.map((b) => b.name)).toEqual(['Card bill']);
     expect(r.available).toBe(23700);
   });

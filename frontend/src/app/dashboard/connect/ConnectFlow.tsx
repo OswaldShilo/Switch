@@ -5,9 +5,16 @@ import { useRouter } from 'next/navigation';
 import type { BankDto, ConsentDto } from '@switch/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { apiSend } from '@/lib/apiClient';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
-type Step = 'select' | 'pending' | 'fetching' | 'done' | 'error';
+type Step = 'select' | 'pending' | 'fetching' | 'waiting' | 'error';
+
+/** The mock bank's approval address isn't a real site, so its approval happens on this page. */
+const isDemoApproval = (url: string) => url.startsWith('https://mock-finvu.sandbox/');
+
+const POLL_MS = 3000;
+const POLL_TRIES = 20;
 
 interface ConsentState {
   consentId: string;
@@ -15,19 +22,7 @@ interface ConsentState {
   status: string;
 }
 
-async function postJson(path: string, accessToken: string, body?: unknown) {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${path}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.message ?? `Request failed: ${res.status}`);
-  return data;
-}
+const postJson = <T,>(path: string, accessToken: string, body?: unknown) => apiSend<T>('POST', path, accessToken, body);
 
 export function ConnectFlow({
   banks,
@@ -51,7 +46,7 @@ export function ConnectFlow({
     if (!fipId || !mobile.trim()) return;
     setError(null);
     try {
-      const data = (await postJson('/api/consents', accessToken, { fipId, mobile })) as ConsentState;
+      const data = await postJson<ConsentState>('/api/consents', accessToken, { fipId, mobile });
       setConsent(data);
       if (data.status === 'ACTIVE') {
         await fetchData(data.consentId);
@@ -68,12 +63,15 @@ export function ConnectFlow({
     if (!consent) return;
     setError(null);
     try {
-      const data = (await postJson(`/api/consents/${consent.consentId}/activate`, accessToken)) as {
-        status: string;
-      };
+      const data = await postJson<{ status: string }>(`/api/consents/${consent.consentId}/activate`, accessToken);
       setConsent({ ...consent, status: data.status });
       if (data.status === 'ACTIVE') {
         await fetchData(consent.consentId);
+      } else if (data.status === 'PENDING') {
+        setError('Your bank hasn’t confirmed the approval yet. Try again in a moment.');
+      } else {
+        setError('The request wasn’t approved.');
+        setStep('error');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.');
@@ -84,13 +82,34 @@ export function ConnectFlow({
   async function fetchData(consentId: string) {
     setStep('fetching');
     try {
-      await postJson(`/api/consents/${consentId}/fetch-data`, accessToken);
-      setStep('done');
-      router.refresh();
+      const { status } = await postJson<{ status: string }>(`/api/consents/${consentId}/fetch-data`, accessToken);
+      if (status === 'READY') finish();
+      else await waitForData(consentId);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.');
       setStep('error');
     }
+  }
+
+  async function waitForData(consentId: string) {
+    setError(null);
+    setStep('fetching');
+    try {
+      for (let i = 0; i < POLL_TRIES; i++) {
+        await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+        const { status } = await postJson<{ status: string }>(`/api/consents/${consentId}/data-status`, accessToken);
+        if (status === 'READY') return finish();
+      }
+      setStep('waiting');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong.');
+      setStep('error');
+    }
+  }
+
+  function finish() {
+    router.push('/dashboard/ready');
+    router.refresh();
   }
 
   function reset() {
@@ -105,7 +124,7 @@ export function ConnectFlow({
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Supported banks</CardTitle>
+          <CardTitle>Choose your bank</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -146,7 +165,20 @@ export function ConnectFlow({
             </div>
           )}
 
-          {step === 'pending' && consent && (
+          {step === 'pending' && consent && isDemoApproval(consent.approvalUrl) && (
+            <div className="space-y-3 border-t pt-4 text-sm">
+              <p className="font-medium">Demo approval</p>
+              <p className="text-muted-foreground">
+                With a real bank you’d approve this in your Account Aggregator app. Here the bank and its data are made up. Switch is asking to read one year of transactions and the balance.
+              </p>
+              <div className="flex gap-2">
+                <Button size="lg" onClick={handleCheckApproval}>Approve</Button>
+                <Button size="lg" variant="outline" onClick={reset}>Cancel</Button>
+              </div>
+            </div>
+          )}
+
+          {step === 'pending' && consent && !isDemoApproval(consent.approvalUrl) && (
             <div className="space-y-3 border-t pt-4">
               <p className="text-sm text-muted-foreground">
                 Approve the consent request to continue:{' '}
@@ -163,21 +195,17 @@ export function ConnectFlow({
             </div>
           )}
 
-          {step === 'fetching' && <p className="text-sm text-muted-foreground">Fetching account data…</p>}
+          {step === 'fetching' && <p className="text-sm text-muted-foreground">Getting your transactions. This can take a minute with some banks…</p>}
 
-          {step === 'done' && (
+          {step === 'waiting' && consent && (
             <div className="space-y-3 border-t pt-4">
-              <p className="text-sm text-green-600">Account connected — data is ready.</p>
-              <div className="flex gap-2">
-                <Button onClick={() => router.push('/dashboard')}>Go to Overview</Button>
-                <Button variant="secondary" onClick={reset}>
-                  Connect another
-                </Button>
-              </div>
+              <p className="text-sm text-muted-foreground">Your bank is still preparing the data.</p>
+              <Button size="lg" onClick={() => waitForData(consent.consentId)}>Check again</Button>
             </div>
           )}
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {step === 'error' && <Button size="lg" variant="outline" onClick={reset}>Start again</Button>}
         </CardContent>
       </Card>
     </div>

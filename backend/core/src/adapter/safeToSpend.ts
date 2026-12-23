@@ -1,8 +1,23 @@
 import { and, eq, inArray, lte } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { accounts, consents, spendingRules, transactions } from '../db/schema.js';
+import { accounts, billCorrections, consents, spendingRules, transactions } from '../db/schema.js';
 import { canAfford, safeToSpend, type Affordability, type SafeToSpend, type SpendingRule } from '../safeToSpend/index.js';
+import { SAMPLE_FIP_ID } from './sampleData.js';
 import type { ToolResult } from './types.js';
+
+/** The figure, plus what a screen needs to show where it came from. */
+export interface SafeToSpendView extends SafeToSpend {
+  /** when the oldest balance was fetched, to the minute */
+  balanceFetchedAt: string;
+  accounts: { bank: string; maskedNumber: string; balance: number; fetchedAt: string }[];
+  /** true when the money is the made-up sample account */
+  sample: boolean;
+  /** bills the user said not to count; `id` undoes it */
+  ignored: { id: string; name: string }[];
+  /** bills the user added that fall after this payday, so they aren't in the figure yet */
+  laterBills: { id: string; name: string; amount: number; dueDate: string }[];
+}
+export interface AffordabilityView extends Affordability { working: SafeToSpendView }
 
 /** Today's date in India, where every account is held. */
 export const todayInIndia = (now = new Date()): string => new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
@@ -28,8 +43,27 @@ export async function removeSpendingRule(userId: string, ruleId: string): Promis
   return gone.length > 0;
 }
 
-export async function safeToSpendForUser(userId: string, asOf = todayInIndia()): Promise<ToolResult<SafeToSpend>> {
-  const rows = await db.select({ account: accounts }).from(accounts)
+export async function addBill(userId: string, bill: { name: string; amount: number; dueDate: string }) {
+  const [row] = await db.insert(billCorrections)
+    .values({ userId, kind: 'add', name: bill.name, amount: bill.amount.toFixed(2), dueDate: bill.dueDate }).returning();
+  return { id: row.id, ...bill };
+}
+
+export async function ignoreBill(userId: string, bill: { billId: string; name: string }) {
+  const mine = and(eq(billCorrections.userId, userId), eq(billCorrections.kind, 'ignore'), eq(billCorrections.billId, bill.billId));
+  const [already] = await db.select().from(billCorrections).where(mine);
+  const row = already ?? (await db.insert(billCorrections).values({ userId, kind: 'ignore', ...bill }).returning())[0];
+  return { id: row.id, name: row.name };
+}
+
+/** Undoes either kind: a hidden bill counts again, an added one goes. */
+export async function removeBillCorrection(userId: string, id: string): Promise<boolean> {
+  const gone = await db.delete(billCorrections).where(and(eq(billCorrections.id, id), eq(billCorrections.userId, userId))).returning();
+  return gone.length > 0;
+}
+
+export async function safeToSpendForUser(userId: string, asOf = todayInIndia()): Promise<ToolResult<SafeToSpendView>> {
+  const rows = await db.select({ account: accounts, fipId: consents.fipId }).from(accounts)
     .innerJoin(consents, eq(accounts.consentId, consents.id))
     .where(and(eq(consents.userId, userId), eq(consents.status, 'ACTIVE')));
   // Only money that can be spent today: no fixed deposits, loans or cards.
@@ -37,24 +71,38 @@ export async function safeToSpendForUser(userId: string, asOf = todayInIndia()):
   if (spendable.length === 0) {
     return { ok: false, error: { code: 'NO_ACCOUNTS', message: 'No savings or current account is connected' } };
   }
-  const [txns, rules] = await Promise.all([
+  const [txns, rules, corrections] = await Promise.all([
     db.select().from(transactions).where(and(inArray(transactions.accountId, spendable.map((a) => a.id)), lte(transactions.txnDate, asOf))),
     listSpendingRules(userId),
+    db.select().from(billCorrections).where(eq(billCorrections.userId, userId)).orderBy(billCorrections.createdAt),
   ]);
+  const ignored = corrections.filter((c) => c.kind === 'ignore');
+  const added = corrections.filter((c) => c.kind === 'add')
+    .map((c) => ({ id: c.id, name: c.name, amount: Number(c.amount), dueDate: c.dueDate! }));
+  const figure = safeToSpend({
+    asOf,
+    accounts: spendable.map((a) => ({ id: a.id, balance: Number(a.balance), fetchedAt: todayInIndia(a.fetchedAt) })),
+    transactions: txns.map((t) => ({
+      accountId: t.accountId, date: t.txnDate, amount: Number(t.amount), direction: t.direction, narration: t.narration, merchant: t.merchant,
+    })),
+    rules,
+    ignoredBills: ignored.map((c) => c.billId!),
+    addedBills: added,
+  });
   return {
     ok: true,
-    data: safeToSpend({
-      asOf,
-      accounts: spendable.map((a) => ({ id: a.id, balance: Number(a.balance), fetchedAt: todayInIndia(a.fetchedAt) })),
-      transactions: txns.map((t) => ({
-        accountId: t.accountId, date: t.txnDate, amount: Number(t.amount), direction: t.direction, narration: t.narration, merchant: t.merchant,
-      })),
-      rules,
-    }),
+    data: {
+      ...figure,
+      balanceFetchedAt: spendable.map((a) => a.fetchedAt.toISOString()).sort()[0],
+      accounts: spendable.map((a) => ({ bank: a.bank, maskedNumber: a.maskedNumber, balance: Number(a.balance), fetchedAt: a.fetchedAt.toISOString() })),
+      sample: rows.some((r) => r.fipId === SAMPLE_FIP_ID),
+      ignored: ignored.map((c) => ({ id: c.id, name: c.name })),
+      laterBills: added.filter((b) => b.dueDate > figure.until),
+    },
   };
 }
 
-export async function canAffordForUser(userId: string, price: number, asOf?: string): Promise<ToolResult<Affordability>> {
+export async function canAffordForUser(userId: string, price: number, asOf?: string): Promise<ToolResult<AffordabilityView>> {
   const working = await safeToSpendForUser(userId, asOf);
-  return working.ok ? { ok: true, data: canAfford(price, working.data) } : working;
+  return working.ok ? { ok: true, data: { ...canAfford(price, working.data), working: working.data } } : working;
 }
