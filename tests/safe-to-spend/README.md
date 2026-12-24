@@ -55,7 +55,7 @@ when handed the payday, rules and payee names.
   Real accounts will score lower. Only consented real statements can settle by how much.
 - The `sbi` layout follows the sample in `tests/adapter/fixtures`. The other bank layouts are from
   general knowledge and haven't been checked against real statements.
-- Chat is tested with a scripted model. How a real model words its answer hasn't been scored.
+- They say nothing about chat. `tests/chat-eval` scores what a real model answers.
 
 ## Known misses
 

@@ -147,4 +147,25 @@ describe('askClaudeWithOpenRouter', () => {
     expect(assistantMsg.tool_calls).toBeUndefined();
     expect('tool_calls' in assistantMsg).toBe(false);
   });
+
+  it('sends the fallback models where OpenRouter reads them, and none in a strict run', async () => {
+    createMock.mockResolvedValue(baseCompletion({ content: 'ok' }));
+    const ask = async (env: Record<string, string>) => {
+      for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+      await askClaudeWithOpenRouter({ system: 'sys', messages: [{ role: 'user', content: 'hi' }], tools: [] });
+      vi.unstubAllEnvs();
+      return createMock.mock.lastCall![0];
+    };
+    const usual = await ask({ LLM_STRICT_MODEL: '', CHAT_MODEL: 'some/model' });
+    expect(usual.model).toBe('some/model');
+    expect(usual.models[0]).toBe('some/model');
+    expect(usual.models.length).toBeGreaterThan(1);
+    expect(usual).not.toHaveProperty('extra_body');
+    expect(await ask({ LLM_STRICT_MODEL: '1' })).not.toHaveProperty('models');
+  });
+
+  it("passes on the reason when OpenRouter answers 200 with an error in it", async () => {
+    createMock.mockResolvedValue({ error: { code: 502, message: 'Provider is down' } });
+    await expect(askClaudeWithOpenRouter({ system: 'sys', messages: [{ role: 'user', content: 'hi' }], tools: [] })).rejects.toThrow('Provider is down');
+  });
 });
