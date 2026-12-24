@@ -22,7 +22,7 @@ export function Welcome({ accessToken }: { accessToken: string }) {
           <p className="flex-1">A made-up account with a salary, rent and a few bills. Nothing to connect.</p>
           <SampleButton accessToken={accessToken} label="Use sample data" goTo="/dashboard/ready" />
         </div>
-        <div className="on-cream flex flex-col items-start gap-4 rounded-3xl p-6 sm:p-8">
+        <div className="on-white flex flex-col items-start gap-4 rounded-3xl p-6 sm:p-8">
           <h2 className="text-[26px] leading-tight font-bold tracking-tight">Connect a bank</h2>
           <p className="flex-1">You approve what’s shared and can stop it at any time. Switch can’t move your money.</p>
           <Link href="/dashboard/connect" className={buttonVariants({ variant: 'outline', size: 'lg' })}>Connect a bank</Link>

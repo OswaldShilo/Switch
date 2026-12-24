@@ -18,7 +18,7 @@ export function answerText({ price, answer, leftAfter, shortBy, dependsOnCard, w
 export function AffordAnswer({ check }: { check: Affordability }) {
   const [word, why] = answerText(check);
   return (
-    <div role="status" className="on-cream flex items-center gap-4 rounded-2xl p-4">
+    <div role="status" className="on-white flex items-center gap-4 rounded-2xl p-4">
       <strong className="text-4xl leading-none font-extrabold tracking-[-0.04em]">{word}.</strong>
       <p>{why}</p>
     </div>

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { H2, PageIntro, Section } from '@/components/Section';
+import { H2, PANEL, PageIntro, Section } from '@/components/Section';
 import { PowerBill, RentReceipt } from '@/components/stickers';
 import { buttonVariants } from '@/components/ui/button';
 import { apiGet } from '@/lib/apiClient';
@@ -57,9 +57,9 @@ export default async function RegularPaymentsPage() {
       </Section>
       <Section tone="cream">
         <h2 className={H2}>What each one costs in a year</h2>
-        <ul className="mt-6 divide-y divide-border">
+        <ul className={`${PANEL} mt-8 divide-y divide-border sm:py-4`}>
           {ranked.map((p) => (
-            <li key={p.id} className="grid grid-cols-[1fr_auto] items-center gap-x-8 gap-y-2 py-4 lg:grid-cols-[1.1fr_2fr_14rem]">
+            <li key={p.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-4 lg:gap-x-8 lg:grid-cols-[1.1fr_2fr_14rem]">
               <div className="min-w-0">
                 <p className="text-lg font-bold break-words">{p.name}</p>
                 <p className="text-[15px] text-muted-foreground">Next due {dayLabel(p.nextDue)}</p>

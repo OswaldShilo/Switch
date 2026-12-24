@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ConsentDto } from '@switch/shared';
 import { ConfirmButton } from '@/components/ConfirmButton';
-import { H2, PageIntro, Section } from '@/components/Section';
+import { H2, PANEL, PageIntro, Section } from '@/components/Section';
 import { SignOutButton } from '@/components/SignOutButton';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -65,6 +65,7 @@ export default async function DataPage() {
       <Section tone="cream" className="grid gap-x-20 gap-y-14 lg:grid-cols-2">
         <div className="space-y-5">
           <h2 className={H2}>Accounts</h2>
+          <div className={`${PANEL} space-y-5`}>
           {active.length === 0 ? <p className="text-muted-foreground">Nothing is connected.</p> : <ul className="divide-y divide-border">{active.map(row)}</ul>}
           <Link href="/dashboard/connect?new=1" className={buttonVariants({ variant: 'outline', size: 'lg' })}>Connect a bank</Link>
           {past.length > 0 && (
@@ -73,9 +74,11 @@ export default async function DataPage() {
               <ul className="divide-y divide-border">{past.map(row)}</ul>
             </details>
           )}
+          </div>
         </div>
         <div className="space-y-5">
           <h2 className={H2}>What Switch remembers</h2>
+          <div className={PANEL}>
           {memories.length === 0 ? (
             <p className="text-muted-foreground">Nothing yet. Tell Switch a preference in chat and it will appear here.</p>
           ) : (
@@ -91,6 +94,7 @@ export default async function DataPage() {
               ))}
             </ul>
           )}
+          </div>
         </div>
       </Section>
       <Section><SignOutButton /></Section>

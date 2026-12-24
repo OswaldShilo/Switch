@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { CardQuestions } from '@/components/CardQuestions';
 import { HomeOverview } from '@/components/HomeOverview';
 import { SampleButton } from '@/components/SampleButton';
-import { H2, INNER, PageIntro, Section } from '@/components/Section';
+import { H2, INNER, PANEL, PageIntro, Section } from '@/components/Section';
 import { Welcome } from '@/components/Welcome';
 import { WorkingEditor } from '@/components/WorkingEditor';
 import { DebitCard, Notes, PowerBill, RentReceipt } from '@/components/stickers';
@@ -78,7 +78,7 @@ export default async function HomePage() {
             <PowerBill className="-ml-1 w-48 rotate-5" />
           </div>
         </div>
-        <WorkingEditor figure={figure} accessToken={accessToken} />
+        <div className={PANEL}><WorkingEditor figure={figure} accessToken={accessToken} /></div>
       </Section>
     </>
   );

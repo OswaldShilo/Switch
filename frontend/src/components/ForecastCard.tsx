@@ -1,6 +1,6 @@
 import type { ForecastItem } from '@/lib/analysisClient';
 import { inr, monthLabel } from '@/lib/format';
-import { H2 } from './Section';
+import { H2, PANEL } from './Section';
 
 /** What the analysis service expects next. Every bar is on one scale, so the months can be compared. */
 export function ForecastCard({ forecasts }: { forecasts: ForecastItem[] }) {
@@ -12,7 +12,7 @@ export function ForecastCard({ forecasts }: { forecasts: ForecastItem[] }) {
   return (
     <div>
       <h2 className={H2}>The next few months, if things carry on</h2>
-      <ul className="mt-6 divide-y divide-border">
+      <ul className={`${PANEL} mt-6 divide-y divide-border sm:py-4`}>
         {items.map((f) => (
           <li key={f.target_month} className="py-4">
             <p className="flex flex-wrap items-baseline justify-between gap-x-4">

@@ -62,7 +62,7 @@ function Evidence({ message }: { message: ChatMessage }) {
     <>
       {check && 'answer' in check && <AffordAnswer check={check} />}
       {check && (
-        <details className="on-cream rounded-2xl px-4 py-3">
+        <details className="on-white rounded-2xl px-4 py-3">
           <summary className="cursor-pointer font-semibold">The working, {horizon(check.working)}</summary>
           <Working figure={check.working} />
         </details>
@@ -158,7 +158,7 @@ export function ChatPanel({ accessToken }: { accessToken: string }) {
             ) : (
               <div key={i} className="mr-auto w-full max-w-[90%] space-y-2 sm:max-w-[80%]">
                 {m.content && (
-                  <div className="w-fit max-w-full on-cream rounded-2xl px-4 py-3">
+                  <div className="w-fit max-w-full on-white rounded-2xl px-4 py-3">
                     <ReactMarkdown components={MARKDOWN_COMPONENTS}>{m.content}</ReactMarkdown>
                   </div>
                 )}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { H2 } from '@/components/Section';
+import { H2, PANEL } from '@/components/Section';
 import { inr, monthLabel } from '@/lib/format';
 
 export interface CategorySpend {
@@ -39,7 +39,7 @@ export function SpendingExplorer({ months, categories, thisMonth }: { months: Mo
   const month = pointed === null ? null : months[pointed];
 
   return (
-    <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[1.6fr_1fr]">
+    <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[1.6fr_1fr]">
       <div className="min-w-0">
         <h2 className={`${H2} lg:min-h-24`}>{category.name} took {inr(category.total)}, {share(category.total)} of what you spent.</h2>
         <div aria-hidden className="mt-8" onPointerLeave={() => setPointed(null)}>
@@ -84,7 +84,7 @@ export function SpendingExplorer({ months, categories, thisMonth }: { months: Mo
         </table>
       </div>
 
-      <div className="min-w-0">
+      <div className={`${PANEL} min-w-0 self-start`}>
         <h3 className="text-[26px] font-bold tracking-tight">Where it went</h3>
         <ul className="mt-3 -mx-3">
           {categories.map((c) => {

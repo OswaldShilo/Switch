@@ -1,6 +1,6 @@
 import type { AnomalyItem } from '@/lib/analysisClient';
 import { monthLabel } from '@/lib/format';
-import { H2 } from './Section';
+import { H2, PANEL } from './Section';
 
 const HOW: Record<AnomalyItem['severity'], string> = { high: 'Very unusual', medium: 'Unusual', low: 'A little unusual' };
 const SHOWN = 5;
@@ -10,7 +10,7 @@ export function AnomalyAlerts({ anomalies }: { anomalies: AnomalyItem[] }) {
   return (
     <div>
       <h2 className={H2}>Unusual spending</h2>
-      <ul className="mt-6 divide-y divide-border">
+      <ul className={`${PANEL} mt-6 divide-y divide-border sm:py-4`}>
         {anomalies.slice(0, SHOWN).map((a) => (
           <li key={a.id} className="py-4">
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1">

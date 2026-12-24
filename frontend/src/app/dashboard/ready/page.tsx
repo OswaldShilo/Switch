@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { CardQuestions } from '@/components/CardQuestions';
-import { H2, PageIntro, Section } from '@/components/Section';
+import { H2, PANEL, PageIntro, Section } from '@/components/Section';
 import { WorkingEditor } from '@/components/WorkingEditor';
 import { RuleForm } from '@/components/RuleForm';
 import { Calendar } from '@/components/stickers';
@@ -32,7 +32,7 @@ export default async function ReadyPage() {
         </PageIntro>
         {figure.cardsToCheck.length > 0 && <div className="mt-10"><CardQuestions figure={figure} accessToken={accessToken} /></div>}
         {figure.rules.length === 0 && (
-          <div className="mt-10 max-w-3xl">
+          <div className={`${PANEL} mt-10`}>
             <h2 className="mb-4 text-[26px] leading-tight font-bold tracking-tight">Is there money you never want to touch?</h2>
             <RuleForm accessToken={accessToken} />
           </div>
@@ -40,8 +40,8 @@ export default async function ReadyPage() {
       </Section>
       <Section tone="cream" className="grid gap-x-20 gap-y-8 lg:grid-cols-[1fr_1.5fr]">
         <h2 className={H2}>What Switch found</h2>
-        <div className="space-y-10">
-          <WorkingEditor figure={figure} accessToken={accessToken} />
+        <div className="space-y-8">
+          <div className={PANEL}><WorkingEditor figure={figure} accessToken={accessToken} /></div>
           <Link href="/dashboard" className={buttonVariants({ size: 'lg' })}>Looks right, go to Home</Link>
         </div>
       </Section>

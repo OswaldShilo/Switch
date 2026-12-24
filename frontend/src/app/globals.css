@@ -75,8 +75,9 @@
 }
 
 @layer components {
-  /* Cream sections and panels: the same roles, re-chosen to read on cream. */
-  .on-cream {
+  /* Cream sections and white panels: the same roles, re-chosen to read on a light colour. */
+  .on-cream,
+  .on-white {
     --background: #fff6dc;
     --foreground: #0f3b2e;
     --card: #fff6dc;
@@ -92,6 +93,16 @@
     --border: #ddd3ae;
     --outline: #3f7d62;
     --ring: #0f3b2e;
+  }
+
+  /* White is for the paper on top: lists, forms and replies. */
+  .on-white {
+    --background: #ffffff;
+    --card: #ffffff;
+    --muted: #eef3ec;
+    --accent: #eef3ec;
+    --border: #dfe6dd;
+    box-shadow: 0 1px 2px rgb(6 26 19 / 0.08), 0 10px 28px -12px rgb(6 26 19 / 0.22);
   }
 
   /* Yellow sections and panels. */
@@ -115,6 +126,7 @@
   }
 
   .on-cream,
+  .on-white,
   .on-sun {
     background-color: var(--background);
     color: var(--foreground);

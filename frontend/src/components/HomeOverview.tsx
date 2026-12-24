@@ -7,6 +7,7 @@ import type { Affordability, SafeToSpend } from '@/lib/safeToSpend';
 import { answerText } from './AffordAnswer';
 import { AffordCheck } from './AffordCheck';
 import { BalanceChart } from './BalanceChart';
+import { PANEL } from './Section';
 
 /** The chart and "Can I afford this?" together, so a price that's checked shows up in the chart. */
 export function HomeOverview({ figure, accessToken }: { figure: SafeToSpend; accessToken: string }) {
@@ -19,7 +20,7 @@ export function HomeOverview({ figure, accessToken }: { figure: SafeToSpend; acc
   return (
     <>
       <BalanceChart figure={figure} price={check?.price} />
-      <div className="mt-10 flex flex-col gap-x-16 gap-y-7 lg:flex-row lg:items-center">
+      <div className={`${PANEL} mt-10 flex flex-col gap-x-16 gap-y-7 lg:flex-row lg:items-center`}>
         <div className="min-w-0 lg:flex-1">
           <h2 className="mb-4 text-[26px] font-bold tracking-tight">Can I afford this?</h2>
           <AffordCheck accessToken={accessToken} onAnswer={(answer) => setAsked(answer && { answer, against: figure.available })} />

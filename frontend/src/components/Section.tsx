@@ -14,6 +14,9 @@ export function Section({ tone = 'forest', className, children }: { tone?: keyof
   );
 }
 
+/** A sheet of white paper laid on a section. */
+export const PANEL = 'on-white rounded-3xl px-5 py-6 sm:p-8';
+
 export const H1 = 'text-[38px] leading-[1.05] font-extrabold tracking-[-0.04em] text-balance sm:text-5xl lg:text-[60px]';
 export const H2 = 'text-[32px] leading-[1.08] font-extrabold tracking-[-0.035em] text-balance lg:text-[44px]';
 
