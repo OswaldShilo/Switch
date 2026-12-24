@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { balanceDays } from '../../frontend/src/lib/balanceDays';
-import type { SafeToSpend } from '../../frontend/src/lib/safeToSpend';
+import { balanceDays } from '../../src/lib/balanceDays';
+import type { SafeToSpend } from '../../src/lib/safeToSpend';
 
 const bill = (name: string, dueDate: string, amount: number) => ({ billId: name, name, dueDate, amount, estimated: false, overdue: false, confidence: 'high' as const, why: '' });
 
