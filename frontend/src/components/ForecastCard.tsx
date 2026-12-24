@@ -2,6 +2,9 @@ import type { ForecastItem } from '@/lib/analysisClient';
 import { inr, monthLabel } from '@/lib/format';
 import { H2, PANEL } from './Section';
 
+/** To the nearest hundred: an estimate shouldn't look exact. */
+const rough = (amount: number) => inr(Math.round(amount / 100) * 100);
+
 /** What the analysis service expects next. Every bar is on one scale, so the months can be compared. */
 export function ForecastCard({ forecasts }: { forecasts: ForecastItem[] }) {
   if (forecasts.length === 0) return null;
@@ -21,17 +24,22 @@ export function ForecastCard({ forecasts }: { forecasts: ForecastItem[] }) {
                 <span className="text-[15px] text-muted-foreground">about {Math.round(f.predicted_savings_rate * 100)}% kept</span>
               )}
             </p>
+            {f.spend_low !== null && f.spend_high !== null && (
+              <p className="mt-2 text-[15px] text-muted-foreground">
+                Likely {rough(f.spend_low)} to {rough(f.spend_high)} out{f.predicted_bills ? `. Regular bills are about ${rough(f.predicted_bills)} of it` : ''}.
+              </p>
+            )}
             {([['In', f.predicted_income, 'bg-landing-sun'], ['Out', f.predicted_spend, 'bg-landing-bills']] as const).map(([label, amount, color]) => (
               <div key={label} className="mt-2 grid grid-cols-[2.25rem_1fr_6rem] items-center gap-2">
                 <span>{label}</span>
                 <span className={`h-3 rounded-r-full ${color}`} style={{ width: `${((amount ?? 0) / most) * 100}%` }} />
-                <span className="text-right font-semibold">{amount === null ? '—' : inr(amount)}</span>
+                <span className="text-right font-semibold">{amount === null ? '—' : rough(amount)}</span>
               </div>
             ))}
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[15px] text-muted-foreground">An estimate from your past months, made with {items[0].model_name}.</p>
+      <p className="mt-3 text-[15px] text-muted-foreground">Your regular bills, plus what you spend on everything else in a typical month.</p>
     </div>
   );
 }

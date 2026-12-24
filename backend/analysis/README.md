@@ -7,12 +7,12 @@ Standalone Python ML and analytics service for Switch. Reads transaction history
 ## 1. Architecture
 
 This service runs independently from `backend/core` (Node/TypeScript).
-- **Postgres Database**: Shared database (`switch_dev`), reads existing `accounts`, `transactions`, `category_rules`.
+- **Postgres Database**: Shared database (`switch_dev`), reads existing `accounts`, `transactions`, `category_rules`, and writes each payment's category back to `transactions`.
 - **Insight Output Tables**: Managed via Alembic migrations:
   1. `subscription_detections` — Recurring charges (Netflix, Spotify, gym, etc.)
-  2. `category_predictions` — Transaction categorization (regex rules + LLM fallback)
-  3. `anomaly_flags` — Monthly spending spikes and unusual transaction amounts
-  4. `forecasts` — 3-month forecast of spend, income, and savings rate
+  2. `category_predictions` — A category for every payment: the person's own answers, then known shops, then a small text model
+  3. `anomaly_flags` — Double charges, price rises, unusually large payments and dearer months, each with a reason
+  4. `forecasts` — The next 3 months: repeating bills plus a typical month of the rest, with a likely range
 
 ---
 
@@ -25,8 +25,14 @@ python -m venv .venv
 .venv\Scripts\activate       # Windows
 # source .venv/bin/activate  # Linux/macOS
 
-pip install -e ".[dev,ml]"
+pip install -e ".[dev]"
 ```
+
+Set the same `INTERNAL_SERVICE_KEY` (any long random text) in `backend/analysis/.env` and
+`backend/core/.env`. The app then runs the analysis by itself whenever an account is connected.
+
+`ANALYSIS_USE_LLM=true` with an OpenRouter key also asks a language model about payments nothing
+else could place. It is off by default because it sends bank narrations to OpenRouter.
 
 ### Apply Migrations
 Create the 4 output insight tables in the database:
@@ -35,8 +41,15 @@ alembic upgrade head
 ```
 
 ### Run All Pipeline Tests
+The tests need at least one account in the database (`pnpm db:seed`).
 ```bash
 pytest -v
+```
+
+### Score the methods
+See [`evals/README.md`](evals/README.md) for the scores, and why these methods were picked.
+```bash
+python -m evals.run
 ```
 
 ---

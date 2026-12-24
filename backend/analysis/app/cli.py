@@ -34,15 +34,19 @@ def main():
     try:
         print(f"Executing pipeline: {args.pipeline} (account_id={acc_id or 'ALL'})...")
 
+        # First, because the others read the categories.
+        if args.pipeline in ["categorize", "all"]:
+            cats = categorize_transactions(db, acc_id)
+            print(
+                f"==> [Categorization] {cats['total']} payments: {cats['corrected']} set by the person, {cats['rule_matched']} by rule, "
+                f"{cats['model_matched']} by the model, {cats['llm_matched']} by LLM, {cats['default_other']} left in Other"
+            )
+
         if args.pipeline in ["subscriptions", "all"]:
             subs = detect_subscriptions(db, acc_id)
             print(f"==> [Subscriptions] Detected {len(subs)} recurring subscriptions:")
             for s in subs:
                 print(f"    - {s['merchant']}: typical ₹{s['typical_amount']:.2f}, cadence {s['cadence_days']}d, confidence {s['confidence']*100:.0f}%")
-
-        if args.pipeline in ["categorize", "all"]:
-            cats = categorize_transactions(db, acc_id)
-            print(f"==> [Categorization] Processed {cats['total']} txns: {cats['rule_matched']} rule, {cats['llm_matched']} LLM, {cats['default_other']} other")
 
         if args.pipeline in ["anomalies", "all"]:
             anoms = detect_anomalies(db, acc_id)
@@ -54,7 +58,7 @@ def main():
             fcsts = generate_forecasts(db, acc_id)
             print(f"==> [Forecasts] Generated {len(fcsts)} monthly forecasts:")
             for f in fcsts:
-                print(f"    - Month {f['target_month']}: Spend ₹{f['predicted_spend']:,.2f}, Income ₹{f['predicted_income']:,.2f}, Savings Rate {f['predicted_savings_rate']*100:.1f}% ({f['model_name']})")
+                print(f"    - Month {f['target_month']}: Spend ₹{f['predicted_spend']:,.2f}, Income ₹{f['predicted_income']:,.2f}, of which bills ₹{f['predicted_bills']:,.2f}")
 
         print("Done!")
     finally:

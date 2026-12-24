@@ -28,7 +28,7 @@ class CategoryPrediction(Base):
     transaction_id = Column(UUID(as_uuid=True), ForeignKey("transactions.id"), nullable=False, unique=True)
     category = Column(String, nullable=False)
     confidence = Column(Numeric(3, 2), nullable=False)
-    predicted_by = Column(String, nullable=False)  # 'rule' or 'llm'
+    predicted_by = Column(String, nullable=False)  # 'rule', 'model', 'llm' or 'default'
     predicted_at = Column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
 class AnomalyFlag(Base):
@@ -40,7 +40,8 @@ class AnomalyFlag(Base):
     category = Column(String, nullable=True)
     month = Column(String, nullable=True)  # 'YYYY-MM'
     severity = Column(String, nullable=False)  # 'low', 'medium', 'high'
-    score = Column(Numeric(6, 2), nullable=False)  # z-score or deviation magnitude
+    score = Column(Numeric(6, 2), nullable=False)  # how many times the usual amount
+    kind = Column(String, nullable=True)  # 'double', 'price', 'big', 'new' or 'surge'
     reason = Column(String, nullable=False)  # human-readable explanation
     detected_at = Column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
@@ -51,9 +52,12 @@ class Forecast(Base):
     account_id = Column(UUID(as_uuid=True), ForeignKey("accounts.id"), nullable=False)
     target_month = Column(String, nullable=False)  # 'YYYY-MM'
     predicted_spend = Column(Numeric(14, 2), nullable=True)
+    spend_low = Column(Numeric(14, 2), nullable=True)  # about four months in five fall between these
+    spend_high = Column(Numeric(14, 2), nullable=True)
+    predicted_bills = Column(Numeric(14, 2), nullable=True)  # the part that is bills that repeat
     predicted_income = Column(Numeric(14, 2), nullable=True)
     predicted_savings_rate = Column(Numeric(5, 4), nullable=True)
-    model_name = Column(String, nullable=False)  # e.g. 'AutoETS', 'SeasonalNaive', 'LinearTrend'
+    model_name = Column(String, nullable=False)  # e.g. 'BillsPlusTypicalMonth'
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
     __table_args__ = (

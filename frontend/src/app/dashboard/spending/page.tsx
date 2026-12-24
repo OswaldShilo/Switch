@@ -11,6 +11,7 @@ import { analysisRunning, fetchAnomalies, fetchCombinedForecasts } from '@/lib/a
 import { apiGet } from '@/lib/apiClient';
 import { getAccessToken, getAccounts } from '@/lib/dashboardData';
 import { inr } from '@/lib/format';
+import { UnsortedPayees, type Unsorted } from './UnsortedPayees';
 import { SpendingExplorer, type CategorySpend, type MonthSpend } from './SpendingExplorer';
 
 const MONTHS = 12;
@@ -64,11 +65,12 @@ export default async function SpendingPage() {
 
   const ids = accounts.map((a) => a.accountId);
   const { from, to } = lastTwelveMonths();
-  const [summary, anomalies, forecasts, canAnalyse] = await Promise.all([
+  const [summary, anomalies, forecasts, canAnalyse, unsorted] = await Promise.all([
     apiGet<SummaryResponse>(`/api/summary?metrics=income,category_by_month&from=${from}&to=${to}`, accessToken),
     Promise.all(ids.map((id) => fetchAnomalies(id, accessToken))).then((found) => found.flat()),
     fetchCombinedForecasts(ids, accessToken),
     analysisRunning(accessToken),
+    apiGet<Unsorted>('/api/categories/unsorted', accessToken),
   ]);
 
   const { months, categories } = arrange((summary.categoryByMonth as Parameters<typeof arrange>[0] | undefined) ?? []);
@@ -89,6 +91,8 @@ export default async function SpendingPage() {
           <div className="mt-14 lg:mt-20"><SpendingExplorer months={months} categories={categories} thisMonth={to.slice(0, 7)} /></div>
         )}
       </Section>
+
+      <UnsortedPayees {...unsorted} accessToken={accessToken} />
 
       {(anomalies.length > 0 || forecasts.length > 0) && (
         <Section tone="cream" className="grid gap-x-20 gap-y-14 lg:grid-flow-col lg:auto-cols-fr">

@@ -10,6 +10,8 @@ export interface AnomalyItem {
   transaction_id: string | null;
   category: string;
   month: string;
+  /** Null on results saved before this was recorded. */
+  kind: 'double' | 'price' | 'big' | 'new' | 'surge' | null;
   severity: 'low' | 'medium' | 'high';
   score: number;
   reason: string;
@@ -18,6 +20,11 @@ export interface AnomalyItem {
 export interface ForecastItem {
   target_month: string;
   predicted_spend: number | null;
+  /** About four months in five land between these two. */
+  spend_low: number | null;
+  spend_high: number | null;
+  /** The part of predicted_spend that is bills that repeat. */
+  predicted_bills: number | null;
   predicted_income: number | null;
   predicted_savings_rate: number | null;
   model_name: string;
@@ -64,6 +71,7 @@ export async function fetchCombinedForecasts(accountIds: string[], accessToken: 
   const all = (await Promise.all(accountIds.map((id) => fetchForecasts(id, accessToken)))).filter((f) => f.length > 0);
   if (all.length <= 1) return all[0] ?? [];
   const byMonth = new Map<string, ForecastItem>();
+  const add = (a: number | null | undefined, b: number | null) => (a == null && b === null ? null : (a ?? 0) + (b ?? 0));
   for (const f of all.flat()) {
     const sum = byMonth.get(f.target_month);
     const spend = (sum?.predicted_spend ?? 0) + (f.predicted_spend ?? 0);
@@ -71,6 +79,9 @@ export async function fetchCombinedForecasts(accountIds: string[], accessToken: 
     byMonth.set(f.target_month, {
       target_month: f.target_month,
       predicted_spend: spend,
+      spend_low: add(sum?.spend_low, f.spend_low),
+      spend_high: add(sum?.spend_high, f.spend_high),
+      predicted_bills: add(sum?.predicted_bills, f.predicted_bills),
       predicted_income: income,
       predicted_savings_rate: income > 0 ? (income - spend) / income : null,
       model_name: f.model_name,

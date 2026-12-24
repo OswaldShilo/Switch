@@ -1,79 +1,60 @@
 import uuid
 from datetime import date
+
+import pytest
 from sqlalchemy.orm import Session
 
-from app.models.source import Transaction
 from app.models.outputs import Forecast
+from app.models.source import Transaction
 from app.pipelines.forecast import generate_forecasts
 
-def test_generate_forecast_3_months(db: Session, test_account):
-    acc_id = test_account.id
 
-    # 12 months of data (Aug 2025 -> Jul 2026)
-    for i in range(12):
-        month = (i % 12) + 1
-        year = 2025 if i < 5 else 2026
-        
-        # Monthly salary: ₹70,000
-        db.add(Transaction(
-            id=uuid.uuid4(),
-            account_id=acc_id,
-            txn_date=date(year, month, 1),
-            amount=70000.00,
-            direction="credit",
-            narration="SALARY CREDIT",
-            merchant=None
-        ))
+def add_months(db: Session, account_id, months, last_day=28):
+    """Salary 70,000, rent 20,000, school fees every third month, and 30 days of everyday spending."""
 
-        # Monthly total debits: around ₹50,000
-        db.add(Transaction(
-            id=uuid.uuid4(),
-            account_id=acc_id,
-            txn_date=date(year, month, 15),
-            amount=50000.00,
-            direction="debit",
-            narration="REGULAR LIVING EXPENSES",
-            merchant="various"
-        ))
+    def add(on, amount, narration, direction="debit"):
+        db.add(Transaction(id=uuid.uuid4(), account_id=account_id, txn_date=on, amount=amount, direction=direction, narration=narration))
 
+    for i, (year, month) in enumerate(months):
+        final = i == len(months) - 1
+        add(date(year, month, 1), 70000, "SALARY CREDIT NEXTLEAP", "credit")
+        add(date(year, month, 3), 20000, "NEFT RENT PAYMENT SUNIL")
+        if i % 3 == 0:
+            add(date(year, month, 5), 9000, "BIL/DAV PUBLIC SCHOOL")
+        for day in range(2, 29, 2):
+            if final and day > last_day:
+                break
+            add(date(year, month, day), 1000 + (day * 37 + month * 11) % 100, f"UPI/{('SWIGGY', 'BLINKIT', 'UBER')[day * month % 3]}")
     db.commit()
 
-    results = generate_forecasts(db, account_id=acc_id, horizon_months=3)
-    assert len(results) == 3
 
-    # Check forecasted income and spend
-    f1 = results[0]
-    assert 60000.00 <= f1["predicted_income"] <= 80000.00
-    assert 40000.00 <= f1["predicted_spend"] <= 60000.00
-    assert f1["predicted_savings_rate"] > 0.15
+YEAR = [(2025, m) for m in range(8, 13)] + [(2026, m) for m in range(1, 8)]
 
-    # Check persistence in forecasts table
-    db_forecasts = db.query(Forecast).filter(Forecast.account_id == acc_id).all()
-    assert len(db_forecasts) == 3
+
+def test_bills_plus_a_typical_month(db: Session, test_account):
+    add_months(db, test_account.id, YEAR)
+    first, second, third = generate_forecasts(db, account_id=test_account.id)
+    assert [r["target_month"] for r in (first, second, third)] == ["2026-08", "2026-09", "2026-10"]
+    # The fees fall due again in August only.
+    assert [r["predicted_bills"] for r in (first, second, third)] == [29000, 20000, 20000]
+    assert first["predicted_income"] == 70000
+    assert second["predicted_spend"] == pytest.approx(34700, abs=700)
+    assert second["spend_low"] <= second["predicted_spend"] <= second["spend_high"]
+    assert second["predicted_savings_rate"] == pytest.approx(0.5, abs=0.02)
+
+
+def test_an_unfinished_month_does_not_drag_the_forecast_down(db: Session, test_account):
+    add_months(db, test_account.id, YEAR, last_day=4)
+    assert generate_forecasts(db, account_id=test_account.id)[1]["predicted_spend"] == pytest.approx(34700, abs=700)
+
+
+def test_running_again_replaces_the_forecast(db: Session, test_account):
+    add_months(db, test_account.id, YEAR)
+    generate_forecasts(db, account_id=test_account.id)
+    generate_forecasts(db, account_id=test_account.id)
+    assert db.query(Forecast).filter(Forecast.account_id == test_account.id).count() == 3
+
 
 def test_skips_insufficient_history(db: Session, test_account):
-    acc_id = test_account.id
-
-    # Only 2 months of data
-    db.add(Transaction(
-        id=uuid.uuid4(),
-        account_id=acc_id,
-        txn_date=date(2026, 1, 1),
-        amount=70000.00,
-        direction="credit",
-        narration="SALARY",
-        merchant=None
-    ))
-    db.add(Transaction(
-        id=uuid.uuid4(),
-        account_id=acc_id,
-        txn_date=date(2026, 2, 1),
-        amount=70000.00,
-        direction="credit",
-        narration="SALARY",
-        merchant=None
-    ))
-    db.commit()
-
-    results = generate_forecasts(db, account_id=acc_id, horizon_months=3)
-    assert len(results) == 0
+    add_months(db, test_account.id, [(2026, 1), (2026, 2), (2026, 3)])
+    assert generate_forecasts(db, account_id=test_account.id) == []

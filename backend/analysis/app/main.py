@@ -1,4 +1,6 @@
+import threading
 import uuid
+from contextlib import asynccontextmanager
 from typing import Optional, Dict, Any
 from fastapi import FastAPI, Depends, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.config import settings
+from app.ml.model import category_model
 from app.pipelines.subscriptions import detect_subscriptions
 from app.pipelines.categorize import categorize_transactions
 from app.pipelines.anomalies import detect_anomalies
@@ -18,7 +21,14 @@ from app.models.outputs import (
 )
 from app.models.source import Transaction
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Train now, in the background, so the first person to connect a bank doesn't wait for it.
+    threading.Thread(target=category_model, daemon=True).start()
+    yield
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Switch Financial Intelligence - Analysis Service",
     description="Python analytics and ML pipelines for transaction insights",
     version="0.1.0"
@@ -40,6 +50,9 @@ def require_internal_key(x_internal_key: Optional[str] = Header(None)) -> None:
     request here after its own Supabase-session + account-ownership check has passed."""
     if not settings.INTERNAL_SERVICE_KEY or x_internal_key != settings.INTERNAL_SERVICE_KEY:
         raise HTTPException(status_code=401, detail="Missing or invalid internal service key")
+
+def _number(value) -> Optional[float]:
+    return None if value is None else float(value)
 
 @app.get("/health")
 def health() -> Dict[str, str]:
@@ -140,13 +153,14 @@ def get_categories(account_id: uuid.UUID, db: Session = Depends(get_db)):
 
 @app.get("/results/anomalies/{account_id}", dependencies=[Depends(require_internal_key)])
 def get_anomalies(account_id: uuid.UUID, db: Session = Depends(get_db)):
-    rows = db.query(AnomalyFlag).filter(AnomalyFlag.account_id == account_id).order_by(AnomalyFlag.score.desc()).all()
+    rows = db.query(AnomalyFlag).filter(AnomalyFlag.account_id == account_id).order_by(AnomalyFlag.month.desc(), AnomalyFlag.score.desc()).all()
     return [
         {
             "id": str(r.id),
             "transaction_id": str(r.transaction_id) if r.transaction_id else None,
             "category": r.category,
             "month": r.month,
+            "kind": r.kind,
             "severity": r.severity,
             "score": float(r.score),
             "reason": r.reason,
@@ -160,9 +174,12 @@ def get_forecasts(account_id: uuid.UUID, db: Session = Depends(get_db)):
     return [
         {
             "target_month": r.target_month,
-            "predicted_spend": float(r.predicted_spend) if r.predicted_spend else None,
-            "predicted_income": float(r.predicted_income) if r.predicted_income else None,
-            "predicted_savings_rate": float(r.predicted_savings_rate) if r.predicted_savings_rate else None,
+            "predicted_spend": _number(r.predicted_spend),
+            "spend_low": _number(r.spend_low),
+            "spend_high": _number(r.spend_high),
+            "predicted_bills": _number(r.predicted_bills),
+            "predicted_income": _number(r.predicted_income),
+            "predicted_savings_rate": _number(r.predicted_savings_rate),
             "model_name": r.model_name,
         }
         for r in rows

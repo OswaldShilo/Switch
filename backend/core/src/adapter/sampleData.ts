@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { loadMatcher } from '../categorize/rules.js';
 import { db } from '../db/client.js';
 import { accounts, billCorrections, consents, transactions, users } from '../db/schema.js';
+import { analyseInBackground } from './analysisService.js';
 import { seedDefaultCategoryRules } from '../db/seed/categoryRules.js';
 import { SAMPLE_ACCOUNT, sampleTransactions } from '../db/seed/sampleAccount.js';
 import { toDay, toIso } from '../safeToSpend/dates.js';
@@ -42,11 +43,14 @@ export async function startSample(userId: string, asOf: string): Promise<ToolRes
     await tx.insert(transactions).values(rows);
     return { ok: true, data: { accountId: account.id } };
   });
-  if (result.ok) await categorizeByRules(userId, result.data.accountId);
+  if (result.ok) {
+    await categorizeByRules(userId, result.data.accountId);
+    analyseInBackground(result.data.accountId);
+  }
   return result;
 }
 
-/** Categories for the Spending page, from the fixed rules only. Makes no model call. */
+/** First categories for the Spending page, from the fixed rules only. The analysis service improves on them when it is running. */
 async function categorizeByRules(userId: string, accountId: string): Promise<void> {
   try {
     await seedDefaultCategoryRules();
@@ -75,5 +79,8 @@ export async function afterBankData(userId: string, consentId: string): Promise<
     await tx.delete(billCorrections).where(and(eq(billCorrections.userId, userId), eq(billCorrections.kind, 'ignore')));
   });
   const rows = await db.select({ id: accounts.id }).from(accounts).where(eq(accounts.consentId, consentId));
-  for (const { id } of rows) await categorizeByRules(userId, id);
+  for (const { id } of rows) {
+    await categorizeByRules(userId, id);
+    analyseInBackground(id);
+  }
 }

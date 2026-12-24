@@ -1,0 +1,466 @@
+name,category,source,match
+Amazon Pay Later,Card Bills,hand,yes
+Amex,Card Bills,hand,yes
+Axis Credit Card,Card Bills,hand,yes
+CRED Club,Card Bills,hand,yes
+Credit Card Bill,Card Bills,hand,yes
+HDFC Credit Card,Card Bills,hand,yes
+ICICI Credit Card,Card Bills,hand,yes
+LazyPay,Card Bills,hand,yes
+OneCard,Card Bills,hand,yes
+SBI Card,Card Bills,hand,yes
+SBI Cards,Card Bills,hand,yes
+Simpl,Card Bills,hand,yes
+Slice,Card Bills,hand,yes
+Uni Cards,Card Bills,hand,yes
+A2B,Eating Out,hand,yes
+Adyar Ananda Bhavan,Eating Out,osm,yes
+Anjappar Chettinad Restaurant,Eating Out,osm,yes
+Au Bon Pain,Eating Out,osm,yes
+Barbeque Nation,Eating Out,osm,yes
+Barista,Eating Out,osm,no
+Beijing Bites,Eating Out,osm,yes
+Bhartiya Jalpan,Eating Out,osm,yes
+Blue Tokai Coffee Roasters,Eating Out,osm,yes
+Bombay Cutting Chai,Eating Out,osm,yes
+Brik Oven,Eating Out,osm,yes
+Burger King,Eating Out,hand,yes
+Cafe Coffee Day,Eating Out,hand,yes
+Cafe Noir,Eating Out,osm,yes
+California Burrito,Eating Out,osm,yes
+Chaayos,Eating Out,osm,yes
+Chai Point,Eating Out,osm,yes
+Chinita,Eating Out,osm,yes
+CoCo Ichibanya,Eating Out,osm,yes
+Corner House,Eating Out,osm,no
+Dindigul Thalappakatti Restaurant,Eating Out,osm,yes
+Dineout,Eating Out,hand,yes
+Dixy Chicken,Eating Out,osm,yes
+Eazydiner,Eating Out,hand,yes
+Empire,Eating Out,osm,no
+Five Star Chicken,Eating Out,osm,yes
+Galitos,Eating Out,osm,yes
+Gelatissimo,Eating Out,osm,yes
+Goli Vada Pav,Eating Out,osm,yes
+Habibi Falafel,Eating Out,osm,yes
+Haldirams,Eating Out,osm,yes
+Indian Coffee House,Eating Out,osm,yes
+Indira Canteen,Eating Out,osm,yes
+Jumbo King,Eating Out,osm,yes
+Just Bake,Eating Out,osm,no
+KaatiZone,Eating Out,osm,yes
+Kanti Sweets,Eating Out,osm,yes
+KFC,Eating Out,osm,yes
+Menchies,Eating Out,osm,yes
+Millies Cookies,Eating Out,osm,yes
+Mio Amore,Eating Out,osm,yes
+Monginis,Eating Out,osm,yes
+Muffin Break,Eating Out,osm,yes
+Nandos,Eating Out,osm,yes
+Paris Panini,Eating Out,osm,yes
+Paul,Eating Out,osm,no
+PizzaExpress,Eating Out,osm,yes
+Polar Bear,Eating Out,osm,no
+Punjab Grill,Eating Out,osm,yes
+Saravana Bhavan,Eating Out,hand,yes
+Smokin Joes,Eating Out,osm,yes
+Southern Fried Chicken,Eating Out,osm,yes
+Sri Krishna Sweets,Eating Out,osm,yes
+Starbucks,Eating Out,hand,yes
+Subway,Eating Out,hand,yes
+Sweet Chariot,Eating Out,osm,yes
+Taco Bell,Eating Out,osm,yes
+Tealive,Eating Out,osm,yes
+The Pizza Bakery,Eating Out,osm,yes
+The Rameshwaram Cafe,Eating Out,osm,yes
+The Sugarr and Spice,Eating Out,osm,yes
+Theobroma,Eating Out,osm,yes
+Third Wave Coffee Roasters,Eating Out,osm,yes
+Wok to Walk,Eating Out,osm,yes
+Wow Momo,Eating Out,osm,yes
+Aakash,Education,osm,no
+Allen Career Institute,Education,osm,yes
+Byjus,Education,hand,yes
+Coursera,Education,hand,yes
+DAV Public School,Education,hand,yes
+Delhi Public School,Education,hand,yes
+ELS,Education,osm,no
+FIITJEE,Education,hand,yes
+Great Learning,Education,hand,yes
+IGNOU,Education,hand,yes
+Jawahar Navodaya Vidyalaya,Education,osm,yes
+Kendriya Vidyalaya,Education,osm,yes
+Kumon,Education,hand,yes
+Maharishi Vidya Mandir,Education,osm,yes
+Maple Bear,Education,osm,yes
+Physics Wallah,Education,osm,yes
+Scaler,Education,hand,yes
+Simplilearn,Education,hand,yes
+Udemy,Education,hand,yes
+Unacademy,Education,hand,yes
+upGrad,Education,hand,yes
+Vedantu,Education,hand,yes
+BookMyShow,Entertainment,hand,yes
+Cinepolis,Entertainment,hand,yes
+Dream11,Entertainment,hand,yes
+INOX,Entertainment,hand,yes
+INOX Leisure,Entertainment,osm,yes
+Insider Events,Entertainment,hand,yes
+Paytm Insider,Entertainment,hand,yes
+PlayStation,Entertainment,hand,yes
+PVR,Entertainment,hand,yes
+PVR Cinemas,Entertainment,osm,yes
+Sky Zone,Entertainment,osm,yes
+Smaaash,Entertainment,hand,yes
+Steam Games,Entertainment,hand,yes
+Timezone,Entertainment,osm,yes
+Wonderla,Entertainment,hand,yes
+Behrouz Biryani,Food Delivery,hand,yes
+Box8,Food Delivery,hand,yes
+Dominos,Food Delivery,hand,yes
+EatSure,Food Delivery,hand,yes
+Faasos,Food Delivery,hand,yes
+Magicpin,Food Delivery,hand,yes
+McDonalds,Food Delivery,hand,yes
+Pizza Hut,Food Delivery,hand,yes
+Swiggy,Food Delivery,hand,yes
+Zomato,Food Delivery,hand,yes
+Aavin,Groceries,osm,yes
+Amul,Groceries,osm,yes
+Arambagh Foodmart,Groceries,osm,yes
+BBDaily,Groceries,hand,yes
+Big Bazaar,Groceries,osm,yes
+BigBasket,Groceries,hand,yes
+Blinkit,Groceries,hand,yes
+Country Delight,Groceries,hand,yes
+DMart,Groceries,osm,yes
+FreshToHome,Groceries,hand,yes
+Heritage Fresh,Groceries,hand,yes
+HOPCOMS,Groceries,osm,yes
+Instamart,Groceries,hand,yes
+JioMart,Groceries,hand,yes
+Licious,Groceries,hand,yes
+Lulu Hypermarket,Groceries,osm,yes
+Margin Free Market,Groceries,osm,yes
+Maveli Store,Groceries,osm,yes
+Milkbasket,Groceries,hand,yes
+Milma,Groceries,osm,yes
+More,Groceries,osm,no
+Mother Dairy,Groceries,osm,yes
+Nandini,Groceries,osm,no
+Natures Basket,Groceries,osm,yes
+Nilgiris,Groceries,osm,yes
+Patanjali Store,Groceries,osm,yes
+Ratnadeep,Groceries,hand,yes
+Reliance Fresh,Groceries,osm,yes
+Spencers,Groceries,osm,yes
+Star Bazaar,Groceries,osm,yes
+Supplyco Super Market,Groceries,osm,yes
+Triveni Supermarket,Groceries,osm,yes
+Vishal Mega Mart,Groceries,osm,yes
+Zepto,Groceries,hand,yes
+1mg,Health,hand,yes
+Apollo Diagnostics,Health,osm,yes
+Apollo Hospitals,Health,osm,yes
+Apollo Pharmacy,Health,osm,yes
+Aster Pharmacy,Health,hand,yes
+Cloudnine,Health,hand,yes
+Clove Dental,Health,hand,yes
+Davaindia,Health,osm,yes
+Dr Agarwals Eye Hospital,Health,osm,yes
+Dr Lal Path Labs,Health,osm,yes
+Fortis Healthcare,Health,osm,yes
+Frank Ross Pharmacy,Health,osm,yes
+Healthians,Health,hand,yes
+Healthkart,Health,hand,yes
+Jan Aushadhi,Health,osm,yes
+Manipal Hospital,Health,hand,yes
+Max Healthcare,Health,osm,yes
+MedPlus,Health,osm,yes
+Metropolis,Health,hand,yes
+Narayana Health,Health,hand,yes
+Neethi Medical Store,Health,osm,yes
+Netmeds,Health,hand,yes
+Pharmeasy,Health,hand,yes
+Practo,Health,hand,yes
+Supplyco Medical Store,Health,osm,yes
+Tata 1mg,Health,hand,yes
+Thyrocare,Health,hand,yes
+Wellness Forever,Health,osm,yes
+Zeelab Pharmacy,Health,osm,yes
+Acko,Insurance,hand,yes
+Allianz,Insurance,osm,yes
+AXA,Insurance,osm,no
+Bajaj Allianz,Insurance,hand,yes
+Care Health,Insurance,hand,yes
+Digit Insurance,Insurance,hand,yes
+Generali,Insurance,osm,yes
+HDFC Ergo,Insurance,hand,yes
+HDFC Life,Insurance,osm,yes
+ICICI Lombard,Insurance,hand,yes
+ICICI Prudential,Insurance,hand,yes
+Kotak Life,Insurance,hand,yes
+LIC of India,Insurance,hand,yes
+Life Insurance Corporation,Insurance,osm,yes
+Max Life Insurance,Insurance,osm,yes
+National Insurance Company,Insurance,osm,yes
+New India Assurance,Insurance,osm,yes
+Niva Bupa,Insurance,hand,yes
+Policybazaar,Insurance,hand,yes
+Reliance General Insurance,Insurance,hand,yes
+SBI General Insurance,Insurance,osm,yes
+SBI Life,Insurance,hand,yes
+Star Health Insurance,Insurance,hand,yes
+Tata AIG,Insurance,hand,yes
+The Oriental Insurance Company,Insurance,osm,yes
+United India Insurance Company,Insurance,osm,yes
+Angel One,Investments,hand,yes
+Axis Mutual Fund,Investments,hand,yes
+CAMS,Investments,hand,yes
+Coin DCX,Investments,hand,yes
+ET Money,Investments,hand,yes
+Groww,Investments,hand,yes
+Indian Clearing Corp,Investments,hand,yes
+INDmoney,Investments,hand,yes
+Kuvera,Investments,hand,yes
+Mirae Asset,Investments,hand,yes
+Nippon India MF,Investments,hand,yes
+NPS Trust,Investments,hand,yes
+Parag Parikh,Investments,hand,yes
+Paytm Money,Investments,hand,yes
+PPF Deposit,Investments,hand,yes
+Quant Mutual Fund,Investments,hand,yes
+Shriram Chits,Investments,hand,yes
+Smallcase,Investments,hand,yes
+Upstox,Investments,hand,yes
+Zerodha,Investments,hand,yes
+Zerodha Coin,Investments,hand,yes
+Avanse,Loans,hand,yes
+Bajaj Finance,Loans,hand,yes
+Bajaj Finserv,Loans,hand,yes
+Cholamandalam,Loans,hand,yes
+EarlySalary,Loans,hand,yes
+Fullerton,Loans,hand,yes
+HDFC Credila,Loans,hand,yes
+Home Credit,Loans,hand,yes
+IDFC First Loan,Loans,hand,yes
+IIFL Finance,Loans,hand,yes
+Kerala Financial Corporation,Loans,osm,yes
+Kerala State Financial Enterprises,Loans,osm,yes
+Kreditbee,Loans,hand,yes
+LIC Housing Finance,Loans,hand,yes
+Mahindra Finance,Loans,hand,yes
+Manappuram General Finance and Leasing,Loans,osm,yes
+MoneyView,Loans,hand,yes
+Muthoot Finance,Loans,osm,yes
+Navi Finserv,Loans,hand,yes
+Piramal Finance,Loans,hand,yes
+Shriram Finance,Loans,hand,yes
+Tata Capital,Loans,hand,yes
+Ajio,Shopping,hand,yes
+Allen Solly,Shopping,osm,yes
+Amazon,Shopping,hand,yes
+American Tourister,Shopping,osm,yes
+Archies,Shopping,osm,no
+Bhima Jewellers,Shopping,osm,yes
+Biba,Shopping,osm,no
+Blackberrys,Shopping,osm,yes
+CeX,Shopping,osm,yes
+Chemmanur International Jewellers,Shopping,osm,yes
+Coach,Shopping,osm,no
+Croma,Shopping,osm,yes
+Crossword Bookstores,Shopping,osm,yes
+Decathlon,Shopping,hand,yes
+Fabindia,Shopping,osm,yes
+Fastrack,Shopping,osm,no
+FirstCry,Shopping,hand,yes
+Flipkart,Shopping,hand,yes
+Forever New,Shopping,osm,no
+Globus,Shopping,osm,no
+H and M,Shopping,hand,yes
+Hamleys,Shopping,osm,yes
+Heads Up for Tails,Shopping,osm,yes
+Helios,Shopping,osm,no
+Hidesign,Shopping,osm,yes
+Higginbothams,Shopping,osm,yes
+Hobby Lobby,Shopping,osm,yes
+HomeCentre,Shopping,hand,yes
+IKEA,Shopping,osm,yes
+Jockey,Shopping,osm,no
+Jos Alukkas,Shopping,osm,yes
+Josco Jewellers,Shopping,osm,yes
+Joyalukkas,Shopping,osm,yes
+Just Watches,Shopping,osm,yes
+Kate Spade New York,Shopping,osm,yes
+Khadim,Shopping,osm,no
+Lakme,Shopping,osm,yes
+Lenskart,Shopping,osm,yes
+Liberty,Shopping,osm,no
+Lifestyle,Shopping,osm,no
+Louis Philippe,Shopping,osm,yes
+Malabar Gold and Diamonds,Shopping,osm,yes
+Manyavar,Shopping,osm,yes
+Marks and Spencer,Shopping,osm,yes
+Meesho,Shopping,hand,yes
+Metro,Shopping,osm,no
+Mochi,Shopping,osm,no
+MR DIY,Shopping,osm,yes
+Myntra,Shopping,hand,yes
+NewU,Shopping,osm,yes
+Nykaa,Shopping,hand,yes
+Oxford Bookstore,Shopping,osm,yes
+Pantaloons,Shopping,osm,yes
+PC Jeweller,Shopping,osm,yes
+Pepperfry,Shopping,hand,yes
+Peter England,Shopping,osm,yes
+Poorvika,Shopping,osm,yes
+Ramraj Cotton,Shopping,osm,yes
+Raymond,Shopping,osm,no
+Reliance Digital,Shopping,osm,yes
+Reliance Trends,Shopping,osm,yes
+Shoppers Stop,Shopping,osm,yes
+Snapdeal,Shopping,hand,yes
+Tanishq,Shopping,osm,yes
+Tata Cliq,Shopping,hand,yes
+Titan,Shopping,osm,no
+Uniqlo,Shopping,hand,yes
+Urban Ladder,Shopping,hand,yes
+Vijay Sales,Shopping,osm,yes
+Walmart,Shopping,osm,yes
+Westside,Shopping,osm,yes
+William Penn,Shopping,osm,yes
+Woodland,Shopping,osm,yes
+Zara,Shopping,hand,yes
+Zudio,Shopping,osm,yes
+Adobe,Subscriptions,hand,yes
+Amazon Prime,Subscriptions,hand,yes
+AmazonPrime,Subscriptions,hand,yes
+Anthropic,Subscriptions,hand,yes
+Apple com bill,Subscriptions,hand,yes
+Apple Services,Subscriptions,hand,yes
+Audible,Subscriptions,hand,yes
+Canva,Subscriptions,hand,yes
+ChatGPT,Subscriptions,hand,yes
+Cult fit,Subscriptions,hand,yes
+Cultfit,Subscriptions,hand,yes
+Dropbox,Subscriptions,hand,yes
+Gaana,Subscriptions,hand,yes
+GitHub,Subscriptions,hand,yes
+Golds Gym,Subscriptions,hand,yes
+Google One,Subscriptions,hand,yes
+Google Play,Subscriptions,hand,yes
+Hotstar,Subscriptions,hand,yes
+iCloud,Subscriptions,hand,yes
+JioSaavn,Subscriptions,hand,yes
+Kindle Unlimited,Subscriptions,hand,yes
+LinkedIn,Subscriptions,hand,yes
+Microsoft 365,Subscriptions,hand,yes
+Netflix,Subscriptions,hand,yes
+Notion Labs,Subscriptions,hand,yes
+OpenAI,Subscriptions,hand,yes
+Prime Video,Subscriptions,hand,yes
+SonyLIV,Subscriptions,hand,yes
+Spotify,Subscriptions,hand,yes
+The Hindu Digital,Subscriptions,hand,yes
+Times Prime,Subscriptions,hand,yes
+YouTube,Subscriptions,hand,yes
+Zee5,Subscriptions,hand,yes
+Bharat Petroleum,Transport,osm,yes
+BluSmart,Transport,hand,yes
+BMRCL,Transport,hand,yes
+BMTC,Transport,hand,yes
+Bounce,Transport,hand,yes
+BPCL,Transport,hand,yes
+Chennai Metro,Transport,hand,yes
+Delhi Metro,Transport,hand,yes
+DMRC,Transport,hand,yes
+Essar,Transport,osm,no
+FASTag,Transport,hand,yes
+HP,Transport,osm,no
+HPCL,Transport,hand,yes
+IGL,Transport,osm,yes
+Indian Oil,Transport,osm,yes
+IOCL,Transport,hand,yes
+Jio BP,Transport,osm,yes
+Namma Metro,Transport,hand,yes
+Namma Yatri,Transport,hand,yes
+Nayara,Transport,osm,yes
+Ola,Transport,hand,yes
+Ola Cabs,Transport,hand,yes
+Olacabs,Transport,hand,yes
+Park Plus,Transport,hand,yes
+Rapido,Transport,hand,yes
+Shell Petrol,Transport,hand,yes
+Uber,Transport,hand,yes
+Vogo,Transport,hand,yes
+Yulu,Transport,osm,yes
+AbhiBus,Travel,hand,yes
+Agoda,Travel,hand,yes
+Air India,Travel,hand,yes
+Airbnb,Travel,hand,yes
+Akasa Air,Travel,hand,yes
+Bloom Hotel,Travel,osm,yes
+Booking com,Travel,hand,yes
+Cleartrip,Travel,hand,yes
+Conrad Hotels and Resorts,Travel,osm,yes
+Country Inn and Suites,Travel,osm,yes
+Days Inn,Travel,osm,yes
+EaseMyTrip,Travel,hand,yes
+FabHotels,Travel,osm,yes
+Fairfield Inn,Travel,osm,yes
+Fortune Hotels,Travel,osm,yes
+Goibibo,Travel,hand,yes
+Hawthorn Suites,Travel,osm,yes
+IndiGo,Travel,hand,yes
+Interglobe Aviation,Travel,hand,yes
+IRCTC,Travel,hand,yes
+Ixigo,Travel,hand,yes
+Lemon Tree Hotels,Travel,osm,yes
+MakeMyTrip,Travel,hand,yes
+Oaks Hotels,Travel,osm,yes
+OYO,Travel,hand,yes
+Raffles,Travel,osm,no
+RedBus,Travel,hand,yes
+SpiceJet,Travel,hand,yes
+SureStay,Travel,osm,yes
+The Leela,Travel,osm,yes
+Vistara,Travel,hand,yes
+Yatra Online,Travel,hand,yes
+Youth Hostels Association of India,Travel,osm,yes
+Zoomcar,Travel,hand,yes
+ACT Fibernet,Utilities,hand,yes
+Adani Electricity,Utilities,hand,yes
+Adani Gas,Utilities,hand,yes
+Airtel,Utilities,hand,yes
+BESCOM,Utilities,hand,yes
+Bharat Gas,Utilities,hand,yes
+BSES,Utilities,hand,yes
+BSNL,Utilities,hand,yes
+BWSSB,Utilities,hand,yes
+CESC,Utilities,hand,yes
+Delhi Jal Board,Utilities,hand,yes
+Dish TV,Utilities,hand,yes
+Excitel,Utilities,hand,yes
+Hathway,Utilities,hand,yes
+HP Gas,Utilities,hand,yes
+Indane,Utilities,hand,yes
+Indraprastha Gas,Utilities,hand,yes
+Jio,Utilities,hand,yes
+KSEB,Utilities,hand,yes
+Mahadiscom,Utilities,hand,yes
+Mahanagar Gas,Utilities,hand,yes
+MSEDCL,Utilities,hand,yes
+MyGate,Utilities,hand,yes
+NoBrokerHood,Utilities,hand,yes
+PSPCL,Utilities,hand,yes
+Reliance Jio,Utilities,hand,yes
+TANGEDCO,Utilities,hand,yes
+Tata Play,Utilities,hand,yes
+Tata Power,Utilities,hand,yes
+TNEB,Utilities,hand,yes
+Torrent Power,Utilities,hand,yes
+UPPCL,Utilities,hand,yes
+Vi Postpaid,Utilities,hand,yes
+Vi Prepaid,Utilities,hand,yes
+Vodafone,Utilities,hand,yes
+WBSEDCL,Utilities,hand,yes
