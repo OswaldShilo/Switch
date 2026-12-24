@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Session } from '@supabase/supabase-js';
-import { Button } from '@/components/ui/button';
+import { landingFont } from '@/lib/landingFont';
 import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
+
+const PAGE = `${landingFont.className} flex min-h-screen flex-col bg-landing-forest text-[17px] leading-normal text-landing-cream`;
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -55,47 +58,58 @@ export default function LoginPage() {
 
   if (status === 'checking') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-city-canvas bg-pixel-grid">
-        <p className="text-sm text-muted-foreground">Checking session…</p>
-      </div>
+      <main className={`${PAGE} items-center justify-center`}>
+        <p className="text-landing-soft">Checking if you’re signed in…</p>
+      </main>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-8 bg-city-canvas bg-pixel-grid">
-      <div className="w-full max-w-sm space-y-5 bg-card border border-city-border shadow-pixel-sm rounded-2xl p-6">
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 bg-city-dark rounded flex items-center justify-center shadow-pixel-sm">
-            <span className="text-brand text-xs font-bold">S</span>
+    <div className={PAGE}>
+      <header className="mx-auto w-full max-w-[1240px] px-5 pt-6 sm:px-8 lg:px-12">
+        <Link
+          href="/"
+          className="inline-block py-1 text-2xl font-extrabold tracking-tight outline-offset-3 hover:text-landing-sun focus-visible:outline-3 focus-visible:outline-landing-sun"
+        >
+          Switch
+        </Link>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col justify-center gap-x-16 gap-y-8 px-5 py-12 sm:px-8 lg:flex-row lg:items-center lg:px-12">
+        <div className="min-w-0 lg:flex-[1.3]">
+          <h1 className="text-[42px] leading-[1.04] font-extrabold tracking-[-0.04em] text-balance sm:text-6xl lg:text-[76px]">Sign in to Switch</h1>
+          <p className="mt-5 max-w-md text-[19px] text-landing-soft">
+            Enter your email and we’ll send you a sign-in link. There’s no password, and no bank needed to look around.
+          </p>
+        </div>
+
+        <div className="min-w-0 rounded-3xl bg-landing-cream p-6 text-landing-forest sm:p-8 lg:flex-1">
+          <form onSubmit={handleSubmit}>
+            <label htmlFor="email" className="font-bold">Email</label>
+            <input
+              id="email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="mt-2 block min-h-13 w-full rounded-xl border-[1.5px] border-landing-bills bg-white px-4 outline-offset-2 placeholder:text-landing-bills focus-visible:outline-3 focus-visible:outline-landing-forest"
+            />
+            <button
+              type="submit"
+              disabled={status === 'sending'}
+              className="mt-4 min-h-13 w-full cursor-pointer rounded-full bg-landing-sun px-6 font-bold outline-offset-3 transition-colors hover:bg-landing-coral focus-visible:outline-3 focus-visible:outline-landing-forest disabled:cursor-default disabled:opacity-70"
+            >
+              {status === 'sending' ? 'Sending…' : 'Email me a sign-in link'}
+            </button>
+          </form>
+          <div role="status">
+            {status === 'sent' && <p className="mt-4 font-medium">Check your email for a sign-in link.</p>}
+            {status === 'error' && error && <p className="mt-4 font-medium text-red-700">{error}</p>}
           </div>
-          <span className="font-bold tracking-tight text-lg text-foreground">Switch</span>
         </div>
-        <div className="space-y-1.5">
-          <h1 className="text-xl font-semibold text-foreground">Sign in to Switch</h1>
-          <p className="text-sm text-muted-foreground">
-            Enter your email and we&apos;ll send you a magic link to sign in.
-          </p>
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          />
-          <Button type="submit" className="w-full" disabled={status === 'sending'}>
-            {status === 'sending' ? 'Sending…' : 'Send magic link'}
-          </Button>
-        </form>
-        {status === 'sent' && (
-          <p className="text-sm text-brand-dark">
-            Check your email for a sign-in link.
-          </p>
-        )}
-        {status === 'error' && error && <p className="text-sm text-destructive">{error}</p>}
-      </div>
+      </main>
     </div>
   );
 }
