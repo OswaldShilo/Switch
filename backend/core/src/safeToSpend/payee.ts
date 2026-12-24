@@ -1,7 +1,7 @@
 import type { BillKind, MoneyTransaction } from './types.js';
 
 // Bank imports arrive with no merchant name, only narration text such as
-// "WDL TFR   UPI/DR/441315150517/Bharti A/YESB/AIRTELPRED/". These helpers pull out the
+// "WDL TFR   UPI/DR/400000000001/Bharti A/YESB/AIRTELPRED/". These helpers pull out the
 // words that identify the payee and group payments to the same one.
 
 const NOISE = new Set(

@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parseFinvuAccountXml } from '../../backend/core/src/adapter/finvuXml.js';
 
-// Real REBIT deposit-schema XML captured live against the Finfactor "Dhanaprayoga" Finsense
-// sandbox (FIDataFetch / FIRawDataFetch response) — see docs/superpowers/plans/
+// REBIT deposit-schema XML with generated values, in the shape the Finfactor "Dhanaprayoga"
+// Finsense sandbox returns (FIDataFetch / FIRawDataFetch response) — see docs/superpowers/plans/
 // 2026-07-26-m5-finvu-adapter-connector-deploy.md's Global Constraints for the walkthrough.
 // Kept as an external fixture file (rather than an inline template-literal constant) purely so
 // this test file itself stays readable — the parsing behavior under test is unaffected either way.
@@ -13,13 +13,13 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = join(__dirname, 'fixtures', 'finvu-fi-data-sample.xml');
 
 describe('parseFinvuAccountXml', () => {
-  it('parses the real captured REBIT deposit-schema XML fixture, skipping Profile/Holders entirely', () => {
+  it('parses the REBIT deposit-schema XML fixture, skipping Profile/Holders entirely', () => {
     const xml = readFileSync(FIXTURE_PATH, 'utf-8');
     const { account, transactions } = parseFinvuAccountXml(xml);
 
     expect(account).toEqual({
-      maskedAccNumber: 'XXXXXXXXXXXXX4712',
-      balance: '166.67',
+      maskedAccNumber: 'XXXXXXXXXXXXX0001',
+      balance: '97001.00',
       currency: 'INR',
       accountType: 'SAVINGS',
     });
@@ -32,32 +32,32 @@ describe('parseFinvuAccountXml', () => {
 
     expect(transactions[0]).toEqual({
       direction: 'credit',
-      amount: '60.00',
+      amount: '805.00',
       txnDate: '2024-02-12',
-      narration: 'DEP TFR   NEFT*UTIB0001506*AXNPN40445376118*PHONEPE PRI',
+      narration: 'DEP TFR   NEFT*UTIB7888896*AXNPN78752216361*PHONEPE PRI',
       sourceMetadata: {
-        txnId: '3464128',
+        txnId: '154217302',
         reference: '',
         mode: 'OTHERS',
-        transactionTimestamp: '2024-02-13T05:54:18+05:30',
+        transactionTimestamp: '2024-02-13T08:44:21+05:30',
       },
     });
 
     const last = transactions[transactions.length - 1];
     expect(last).toEqual({
       direction: 'credit',
-      amount: '80.00',
+      amount: '975.00',
       txnDate: '2025-01-21',
-      narration: 'DEP TFR   UPI/CR/502217297574/JAKHADIY/UBIN/thakordevc/',
+      narration: 'DEP TFR   UPI/CR/253245049400/RENU MOC/UBIN/renu404/',
       sourceMetadata: {
-        txnId: '100244841',
+        txnId: '590223513',
         reference: '',
         mode: 'UPI',
-        transactionTimestamp: '2025-01-22T10:36:06+05:30',
+        transactionTimestamp: '2025-01-22T21:57:01+05:30',
       },
     });
 
-    // The real fixture demonstrates exactly the case the plan warns not to assume away:
+    // The fixture demonstrates exactly the case the plan warns not to assume away:
     // reference is a genuinely distinct (here, empty) field from txnId, not a mirror of it.
     // Both keys must still be present on every transaction, unparsed.
     for (const t of transactions) {

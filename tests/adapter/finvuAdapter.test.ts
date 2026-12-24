@@ -25,7 +25,7 @@ function textResponse(body: string, status = 200): Response {
 // Stub HTTP client — never touches the real Finfactor sandbox. Response shapes below mirror
 // what was actually observed in the live walkthrough (login -> token; ConsentRequestPlus ->
 // {ConsentHandle, url}; ConsentStatus -> PENDING then ACCEPTED; FIRequest -> {sessionId};
-// FIStatus -> PENDING then READY; FIDataFetch -> the real captured XML fixture).
+// FIStatus -> PENDING then READY; FIDataFetch -> the XML fixture).
 function buildStubFetch(xmlFixture: string) {
   let consentStatusCalls = 0;
   let fiStatusCalls = 0;
@@ -97,7 +97,7 @@ describe('finvuAdapter (createFinvuAdapter with a stub fetch — never hits the 
 
   it(
     'runs initiateConsent -> checkConsentStatus -> requestFinancialData -> getDataStatus end to end, ' +
-      'inserting all 373 real transactions from the captured fixture with correct credit/debit mapping, ' +
+      'inserting all 373 transactions from the fixture with correct credit/debit mapping, ' +
       'and getDataStatus is idempotent (no re-insert) on a repeat call',
     async () => {
       const { stub } = buildStubFetch(xmlFixture);
@@ -130,8 +130,8 @@ describe('finvuAdapter (createFinvuAdapter with a stub fetch — never hits the 
 
       const [account] = await db.select().from(accounts).where(eq(accounts.consentId, consentId));
       expect(account).toBeDefined();
-      expect(account.maskedNumber).toBe('XXXXXXXXXXXXX4712');
-      expect(account.balance).toBe('166.67');
+      expect(account.maskedNumber).toBe('XXXXXXXXXXXXX0001');
+      expect(account.balance).toBe('97001.00');
       expect(account.currency).toBe('INR');
       expect(account.type).toBe('SAVINGS');
 
