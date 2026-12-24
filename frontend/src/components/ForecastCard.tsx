@@ -1,92 +1,37 @@
-import { ForecastItem } from '@/lib/analysisClient';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import type { ForecastItem } from '@/lib/analysisClient';
+import { inr, monthLabel } from '@/lib/format';
+import { H2 } from './Section';
 
-function formatInr(amount: number | null | undefined): string {
-  if (amount === null || amount === undefined) return '—';
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-function formatMonth(ym: string): string {
-  try {
-    const [year, month] = ym.split('-');
-    const date = new Date(Number(year), Number(month) - 1, 1);
-    return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-  } catch {
-    return ym;
-  }
-}
-
+/** What the analysis service expects next. Every bar is on one scale, so the months can be compared. */
 export function ForecastCard({ forecasts }: { forecasts: ForecastItem[] }) {
-  if (!forecasts || forecasts.length === 0) {
-    return null;
-  }
-
-  // Deduplicate or sort by target_month
-  const sorted = [...forecasts]
-    .filter((f) => f.predicted_income && f.predicted_income > 0)
-    .sort((a, b) => a.target_month.localeCompare(b.target_month));
-
+  if (forecasts.length === 0) return null;
+  const sorted = forecasts.filter((f) => f.predicted_income && f.predicted_income > 0).sort((a, b) => a.target_month.localeCompare(b.target_month));
   const items = sorted.length > 0 ? sorted : forecasts.slice(0, 3);
-  const modelName = items[0]?.model_name || 'AutoETS';
+  const most = Math.max(1, ...items.flatMap((f) => [f.predicted_income ?? 0, f.predicted_spend ?? 0]));
 
   return (
-    <Card className="border-brand/20 bg-brand-subtle/60">
-      <CardHeader className="pb-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-base font-medium text-brand-dark">
-              Next 3 months, if things carry on
-            </CardTitle>
-          </div>
-          <Badge variant="outline" className="text-xs text-brand-dark border-brand/40">
-            Model: {modelName}
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {items.map((f) => {
-            const savingsPct = f.predicted_savings_rate !== null ? Math.round(f.predicted_savings_rate * 100) : 0;
-            return (
-              <div
-                key={f.target_month}
-                className="rounded-lg border border-border/50 bg-background/80 p-4 space-y-3 shadow-xs"
-              >
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="font-semibold text-foreground text-sm">{formatMonth(f.target_month)}</span>
-                  <span className="text-xs text-brand-dark font-medium">
-                    {savingsPct}% Savings
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Expected Spend:</span>
-                    <span className="font-medium text-foreground">{formatInr(f.predicted_spend)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Expected Income:</span>
-                    <span className="font-medium text-foreground">{formatInr(f.predicted_income)}</span>
-                  </div>
-                </div>
-
-                {/* Visual savings bar */}
-                <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-                  <div
-                    className="bg-brand h-full rounded-full transition-all"
-                    style={{ width: `${Math.min(100, Math.max(0, savingsPct))}%` }}
-                  />
-                </div>
+    <div>
+      <h2 className={H2}>The next few months, if things carry on</h2>
+      <ul className="mt-6 divide-y divide-border">
+        {items.map((f) => (
+          <li key={f.target_month} className="py-4">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <span className="text-lg font-bold">{monthLabel(f.target_month, true)}</span>
+              {f.predicted_savings_rate !== null && f.predicted_savings_rate > 0 && (
+                <span className="text-[15px] text-muted-foreground">about {Math.round(f.predicted_savings_rate * 100)}% kept</span>
+              )}
+            </p>
+            {([['In', f.predicted_income, 'bg-landing-sun'], ['Out', f.predicted_spend, 'bg-landing-bills']] as const).map(([label, amount, color]) => (
+              <div key={label} className="mt-2 grid grid-cols-[2.25rem_1fr_6rem] items-center gap-2">
+                <span>{label}</span>
+                <span className={`h-3 rounded-r-full ${color}`} style={{ width: `${((amount ?? 0) / most) * 100}%` }} />
+                <span className="text-right font-semibold">{amount === null ? '—' : inr(amount)}</span>
               </div>
-            );
-          })}
-        </div>
-      </CardContent>
-    </Card>
+            ))}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-[15px] text-muted-foreground">An estimate from your past months, made with {items[0].model_name}.</p>
+    </div>
   );
 }

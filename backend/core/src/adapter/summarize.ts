@@ -9,7 +9,8 @@ export type Metric =
   | 'savings_rate'
   | 'recurring_subscriptions'
   | 'top_merchants'
-  | 'mom_trend';
+  | 'mom_trend'
+  | 'category_by_month';
 
 export interface SummarizeInput {
   // One account, or several: when accountIds is given, every metric is aggregated over
@@ -88,6 +89,16 @@ export async function summarizeFinances(input: SummarizeInput): Promise<ToolResu
       .where(and(inAccounts, eq(transactions.direction, 'debit')))
       .groupBy(sql`to_char(${transactions.txnDate}::date, 'YYYY-MM')`)
       .orderBy(sql`to_char(${transactions.txnDate}::date, 'YYYY-MM')`);
+  }
+
+  if (input.metrics.includes('category_by_month')) {
+    const month = sql<string>`to_char(${transactions.txnDate}::date, 'YYYY-MM')`;
+    result.categoryByMonth = await db
+      .select({ month, category: transactions.category, total: sql<string>`sum(${transactions.amount})` })
+      .from(transactions)
+      .where(and(inPeriod, eq(transactions.direction, 'debit')))
+      .groupBy(month, transactions.category)
+      .orderBy(month);
   }
 
   return { ok: true, data: result };

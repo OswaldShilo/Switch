@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { H1, PageIntro, Section } from '@/components/Section';
+import { Chai, ShopQr } from '@/components/stickers';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { getAccessToken, getAccounts } from '@/lib/dashboardData';
@@ -14,31 +15,30 @@ export default async function ChatPage() {
 
   if (accounts.length === 0) {
     return (
-      <div className="space-y-3">
-        <h1 className="text-2xl font-semibold">Chat</h1>
-        <p className="text-sm text-muted-foreground">Chat answers from your own accounts, so it needs one first. Sample data works too.</p>
-        <Link href="/dashboard" className={buttonVariants({ size: 'lg' })}>Get started</Link>
-      </div>
+      <Section>
+        <PageIntro title="Chat">
+          <p className="text-muted-foreground">Chat answers from your own accounts, so it needs one first. Sample data works too.</p>
+          <Link href="/dashboard" className={buttonVariants({ size: 'lg' })}>Get started</Link>
+        </PageIntro>
+      </Section>
     );
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold">Chat</h1>
-        <p className="text-sm text-muted-foreground">
+    <Section className="flex flex-col gap-x-16 gap-y-8 lg:flex-row lg:items-start">
+      <div className="min-w-0 lg:flex-1">
+        <h1 className={H1}>Ask about your money</h1>
+        <p className="mt-5 max-w-md text-muted-foreground">
           Ask whether you can afford something, or about your spending. Money figures come from the same sum as Home.
         </p>
+        <div className="mt-8 hidden items-end lg:flex">
+          <ShopQr className="w-28 -rotate-5" />
+          <Chai className="-ml-2 w-18 rotate-4" />
+        </div>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Conversation</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ChatPanel accessToken={accessToken} />
-        </CardContent>
-      </Card>
-    </div>
+      <div className="min-w-0 lg:flex-[1.6]">
+        <ChatPanel accessToken={accessToken} />
+      </div>
+    </Section>
   );
 }

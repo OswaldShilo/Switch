@@ -26,7 +26,7 @@ export function SampleButton({ accessToken, label, goTo, variant }: { accessToke
   return (
     <div className="space-y-2">
       <Button size="lg" variant={variant} onClick={start} disabled={busy}>{busy ? 'Setting up…' : label}</Button>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
     </div>
   );
 }

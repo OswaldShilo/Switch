@@ -11,7 +11,7 @@ import { RuleForm } from './RuleForm';
 import { useApiAction } from './useApiAction';
 import { Working } from './Working';
 
-const LINK = 'text-xs text-brand-dark underline underline-offset-2 hover:text-foreground disabled:opacity-50';
+const LINK = 'cursor-pointer text-[15px] font-medium underline decoration-landing-bills underline-offset-4 hover:decoration-foreground disabled:opacity-50';
 
 /** The working, with ways to put it right: hide a wrong bill, add a missing one, change a rule. */
 export function WorkingEditor({ figure, accessToken }: { figure: SafeToSpend; accessToken: string }) {
@@ -28,7 +28,7 @@ export function WorkingEditor({ figure, accessToken }: { figure: SafeToSpend; ac
       : run(() => apiSend('POST', '/api/bills/ignore', accessToken, { bill_id: b.billId, name: b.name }));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Working
         figure={figure}
         billAction={(b) => (
@@ -54,7 +54,7 @@ export function WorkingEditor({ figure, accessToken }: { figure: SafeToSpend; ac
       />
 
       {(figure.ignored.length > 0 || figure.laterBills.length > 0 || figure.nothingDue.length > 0) && (
-        <ul className="space-y-1 text-xs text-muted-foreground">
+        <ul className="space-y-1 text-[15px] text-muted-foreground">
           {figure.ignored.map((b) => (
             <li key={b.id}>
               Not counting {b.name}.{' '}
@@ -75,7 +75,7 @@ export function WorkingEditor({ figure, accessToken }: { figure: SafeToSpend; ac
           ))}
         </ul>
       )}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
 
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="lg" aria-expanded={adding === 'bill'} onClick={() => setAdding(adding === 'bill' ? null : 'bill')}>Add something coming up</Button>
@@ -104,7 +104,7 @@ function RealAmountForm({ bill, today, accessToken, onSaved }: { bill: BillLine;
         <AmountField label="Amount on the bill (₹)" value={amount} onAmount={setAmount} placeholder={bill.amount.toLocaleString('en-IN')} />
         <Button type="submit" size="lg" disabled={busy || !isAmount(amount)}>{busy ? 'Saving…' : 'Save'}</Button>
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
     </form>
   );
 }
@@ -128,7 +128,7 @@ function BillForm({ accessToken, today, onSaved }: { accessToken: string; today:
         <Field label="When" type="date" required min={today} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
       </div>
       <Button type="submit" size="lg" disabled={busy || !isAmount(amount)}>{busy ? 'Saving…' : 'Save'}</Button>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
     </form>
   );
 }

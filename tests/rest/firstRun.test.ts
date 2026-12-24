@@ -182,6 +182,8 @@ describe('connected accounts', () => {
     const sum = (rows: { total: string }[]) => Math.round(rows.reduce((s, r) => s + Number(r.total), 0));
     const all = (await get('/summary?metrics=spend_by_category')).body.spendByCategory;
     expect(sum(all)).toBe(sum(totals.flat()));
+    const byMonth = (await get('/summary?metrics=category_by_month')).body.categoryByMonth;
+    expect(sum(byMonth)).toBe(sum(all)); // the Spending charts split the same total by month
     expect(all.map((r: { category: string }) => r.category)).toEqual(expect.arrayContaining(['Rent', 'Subscriptions', 'Groceries']));
 
     const revoked = list.find((a) => a.consentId === hdfc)!;

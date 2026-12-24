@@ -15,9 +15,9 @@ export default function DashboardError({ reset }: { error: Error; reset: () => v
       reset();
     });
   return (
-    <div className="flex flex-col items-center gap-4 py-24 text-center">
-      <h1 className="text-xl font-semibold">Switch couldn’t load this page</h1>
-      <p className="max-w-sm text-sm text-muted-foreground">It couldn’t get your data from its server. Nothing has been changed or lost.</p>
+    <div className="flex flex-col items-center gap-4 px-5 py-24 text-center">
+      <h1 className="text-[38px] leading-tight font-extrabold tracking-[-0.04em] text-balance">Switch couldn’t load this page</h1>
+      <p className="max-w-sm text-muted-foreground">It couldn’t get your data from its server. Nothing has been changed or lost.</p>
       <Button size="lg" onClick={retry} disabled={retrying}>{retrying ? 'Trying…' : 'Try again'}</Button>
     </div>
   );

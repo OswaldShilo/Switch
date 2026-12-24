@@ -1,64 +1,30 @@
-import { AnomalyItem } from '@/lib/analysisClient';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import type { AnomalyItem } from '@/lib/analysisClient';
+import { monthLabel } from '@/lib/format';
+import { H2 } from './Section';
+
+const HOW: Record<AnomalyItem['severity'], string> = { high: 'Very unusual', medium: 'Unusual', low: 'A little unusual' };
+const SHOWN = 5;
 
 export function AnomalyAlerts({ anomalies }: { anomalies: AnomalyItem[] }) {
-  if (!anomalies || anomalies.length === 0) {
-    return null;
-  }
-
-  // Display the top anomalies (prioritize category-level and highest score)
-  const displayAnomalies = anomalies.slice(0, 5);
-
+  if (anomalies.length === 0) return null;
   return (
-    <Card className="border-amber-500/30 bg-amber-500/5">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-base font-medium text-amber-900 dark:text-amber-300">
-              Unusual spending ({anomalies.length})
-            </CardTitle>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-2.5">
-        {displayAnomalies.map((a) => {
-          const isHigh = a.severity === 'high';
-          const isMedium = a.severity === 'medium';
-
-          return (
-            <div
-              key={a.id}
-              className="flex items-start justify-between gap-4 rounded-lg border border-border/50 bg-background/60 p-3 text-sm shadow-xs"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-foreground">{a.category || 'General'}</span>
-                  {a.month && (
-                    <span className="text-xs text-muted-foreground">({a.month})</span>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">{a.reason}</p>
-              </div>
-
-              <div className="flex flex-col items-end gap-1 shrink-0">
-                <Badge
-                  variant={isHigh ? 'destructive' : 'secondary'}
-                  className={
-                    isHigh
-                      ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold'
-                      : isMedium
-                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold'
-                      : 'bg-blue-500/15 text-blue-700 dark:text-blue-400 font-semibold'
-                  }
-                >
-                  {a.severity.toUpperCase()} ({a.score > 0 ? `+${a.score.toFixed(1)}σ` : `${a.score.toFixed(1)}σ`})
-                </Badge>
-              </div>
-            </div>
-          );
-        })}
-      </CardContent>
-    </Card>
+    <div>
+      <h2 className={H2}>Unusual spending</h2>
+      <ul className="mt-6 divide-y divide-border">
+        {anomalies.slice(0, SHOWN).map((a) => (
+          <li key={a.id} className="py-4">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-lg font-bold">{a.category || 'General'}</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold text-landing-forest ${a.severity === 'high' ? 'bg-landing-coral' : a.severity === 'medium' ? 'bg-landing-sun' : 'bg-landing-soft'}`}>
+                {HOW[a.severity]}
+              </span>
+              {a.month && <span className="text-[15px] text-muted-foreground">{/^\d{4}-\d{2}/.test(a.month) ? monthLabel(a.month, true) : a.month}</span>}
+            </p>
+            <p className="mt-1">{a.reason}</p>
+          </li>
+        ))}
+      </ul>
+      {anomalies.length > SHOWN && <p className="mt-3 text-[15px] text-muted-foreground">And {anomalies.length - SHOWN} more.</p>}
+    </div>
   );
 }

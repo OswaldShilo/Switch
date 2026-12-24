@@ -30,30 +30,32 @@ function Question({ card, figure, accessToken }: { card: CardQuestion; figure: S
     run(() => apiSend('POST', '/api/bills', accessToken, { bill_id: card.billId, name: card.name, amount: value, due_date }));
 
   return (
-    <section aria-label={`${card.name} bill`} className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm sm:p-5">
-      <h2 className="text-base font-semibold">How much is left to pay on {unnamed ? 'your credit card' : card.name}?</h2>
-      <p className="mt-1">
-        Your bank statement doesn’t show this, so Switch is holding {inr(card.guess)}, the most it has come to lately.
-        {card.low < card.guess && card.low > 0 && ` It has been as low as ${inr(card.low)}.`} Your card app has the real amount.
-        {unnamed && ' If you pay more than one card, add them together.'}
-      </p>
+    <section aria-label={`${card.name} bill`} className="on-sun gap-x-12 rounded-3xl p-5 sm:p-8 lg:grid lg:grid-cols-[1fr_auto] lg:items-center">
+      <div>
+        <h2 className="text-[26px] leading-tight font-bold tracking-tight text-balance">How much is left to pay on {unnamed ? 'your credit card' : card.name}?</h2>
+        <p className="mt-2 max-w-3xl">
+          Your bank statement doesn’t show this, so Switch is holding {inr(card.guess)}, the most it has come to lately.
+          {card.low < card.guess && card.low > 0 && ` It has been as low as ${inr(card.low)}.`} Your card app has the real amount.
+          {unnamed && ' If you pay more than one card, add them together.'}
+        </p>
+      </div>
       <form
-        className="mt-3 flex flex-wrap items-end gap-3"
+        className="mt-5 flex flex-wrap items-end gap-3 lg:mt-0 lg:w-[23rem]"
         onSubmit={(e) => {
           e.preventDefault();
           answer(readAmount(amount), dueDate);
         }}
       >
-        <AmountField className="w-36" label="Amount due (₹)" value={amount} onAmount={setAmount} />
-        <Field className="w-40" label="Due by" type="date" required min={figure.asOf} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-        <div className="flex flex-wrap gap-2">
+        <AmountField className="w-40" label="Amount due (₹)" value={amount} onAmount={setAmount} />
+        <Field className="w-44" label="Due by" type="date" required min={figure.asOf} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+        <div className="flex flex-wrap gap-2 lg:w-full">
           <Button type="submit" size="lg" disabled={busy || !isAmount(amount)}>{busy ? 'Saving…' : 'Save'}</Button>
           <Button type="button" variant="outline" size="lg" disabled={busy} onClick={() => answer(0, figure.until)} aria-label={`Nothing to pay on ${card.name} until ${dayLabel(figure.until)}`}>
             Nothing to pay
           </Button>
         </div>
       </form>
-      {error && <p role="alert" className="mt-2 text-destructive">{error}</p>}
+      {error && <p role="alert" className="mt-3 font-medium text-destructive lg:col-span-2">{error}</p>}
     </section>
   );
 }

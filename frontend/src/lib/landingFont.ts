@@ -1,4 +1,4 @@
 import { Schibsted_Grotesk } from 'next/font/google';
 
-/** The typeface of the pages people see before signing in. */
-export const landingFont = Schibsted_Grotesk({ subsets: ['latin', 'latin-ext'] });
+/** The one typeface, on every page. app/layout.tsx sets the variable that font-sans reads. */
+export const landingFont = Schibsted_Grotesk({ subsets: ['latin', 'latin-ext'], variable: '--font-schibsted' });
