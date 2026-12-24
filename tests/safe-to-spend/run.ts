@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { payeeWords } from '../../backend/core/src/safeToSpend/payee.js';
+import { CARD_CHECK_PEOPLE } from './mock/cardCheck.js';
 import { buildCases } from './mock/generate.js';
 import { HARD_PEOPLE } from './mock/hard.js';
 import { HELD_BACK_PEOPLE } from './mock/heldBack.js';
@@ -14,16 +15,18 @@ import { bankBalance, cardEntered, current, oldDetector } from './versions.js';
 //   pnpm --filter @switch/tests eval:safe-to-spend --held-back  # people it was not tuned on
 //   pnpm --filter @switch/tests eval:safe-to-spend --hard       # known-awkward people
 //   pnpm --filter @switch/tests eval:safe-to-spend --messy-check # awkward people it was not tuned on
+//   pnpm --filter @switch/tests eval:safe-to-spend --card-check  # people with credit cards it was not tuned on
 //   ... --baseline   also score the bank balance alone and the detector on main (needs Python)
 //   ... --misses     list every wrong figure and the bills behind it
 //   ... --json FILE  write the numbers to a file
 
 const has = (flag: string) => process.argv.includes(`--${flag}`);
-const set = has('messy-check') ? 'messy-check' : has('hard') ? 'hard' : has('held-back') ? 'held-back' : 'tuning';
+const set = has('card-check') ? 'card-check' : has('messy-check') ? 'messy-check' : has('hard') ? 'hard' : has('held-back') ? 'held-back' : 'tuning';
 const cases = {
   tuning: () => buildCases(PEOPLE, [1, 2, 3]),
   'held-back': () => buildCases(HELD_BACK_PEOPLE, [11, 12, 13]),
   'messy-check': () => buildCases(MESSY_CHECK_PEOPLE, [31, 32, 33]),
+  'card-check': () => buildCases(CARD_CHECK_PEOPLE, [41, 42, 43]),
   hard: () => buildCases(HARD_PEOPLE, [21, 22, 23]),
 }[set]();
 
