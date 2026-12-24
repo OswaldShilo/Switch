@@ -51,7 +51,7 @@ export const SAFE_TO_SPEND_TOOLS: ChatToolDef[] = [
   },
   {
     name: 'add_upcoming_bill',
-    description: 'Save a one-off payment the user says is coming up, with its amount and date, so safe_to_spend counts it. For the real amount of a bill the working only estimates, such as a card bill, pass that bill\'s billId as bill_id so it replaces the estimate',
+    description: 'Save a one-off payment the user says is coming up, with its amount and date, so safe_to_spend counts it. For the real amount of a bill the working only estimates, such as a card bill, pass that bill\'s billId as bill_id so it replaces the estimate. If nothing is left to pay on it, use amount 0 and the working\'s "until" as due_date',
     inputSchema: addBillSchema,
     handler: async (userId, raw) => {
       const { name, amount, due_date, bill_id } = addBillSchema.parse(raw);
@@ -87,6 +87,7 @@ Safe to spend. When the user asks whether they can afford or buy something, call
 - Open with the answer: yes, tight, or no. "tight" means it fits, but not alongside their usual day-to-day spending until payday.
 - Then show the working from the tool result, one line each: balance and its date, each bill with its due date, each rule, and what is left. Copy the figures; do not recalculate them.
 - Call a bill an estimate when "estimated" is true, and "possible" when its confidence is low.
+- When cardsToCheck is not empty, the figure holds a guess for each card listed, the most it has come to lately. Say so, and ask what is really left to pay on it and by when. Save the reply with add_upcoming_bill and that billId, then check again. If dependsOnCard is true, say the answer could change once they tell you.
 - Mention every caution returned: PAYDAY_UNKNOWN (income is irregular, so this covers the next 30 days), PAYDAY_LATE (salary has not arrived when expected), PAYDAY_VARIES (salary lands on different days, so bills just after payday may need covering too), SHORT_HISTORY (few months of data, so bills may be missing), BALANCE_OLD (the balance is not from today), BILL_OVERDUE (a usual bill has not been paid yet).
 - Ask the user to say if a bill is missing or wrong. You cannot see bills paid in cash or from accounts that are not connected.
 - If a bill is missing, save it with add_upcoming_bill once you have its amount and date. If one is wrong, use ignore_bill. Then check again.

@@ -23,13 +23,22 @@ export const bankBalance: Version = (c) => ({ payday: null, bills: [], safeToSpe
 
 export const current: Version = (c) => answer(safeToSpend(importCase(c)));
 
-/** The same, after the person types in the card bill they can see in their card app. */
-export const cardEntered: Version = (c) => {
+const sameCard = (a: string, b: string) => a.toLowerCase().split(' ').some((w) => w.length >= 4 && b.toLowerCase().includes(w.slice(0, 7)));
+
+/**
+ * The same, after the person answers what Switch asks about their cards with what is really due
+ * before payday, or "nothing to pay". A card Switch doesn't ask about stays wrong.
+ */
+export const cardAnswered: Version = (c) => {
   const input = importCase(c);
-  const estimates = safeToSpend(input).bills.filter((b) => b.kind === 'card' && b.estimated);
-  const addedBills = estimates.flatMap((b, i) => {
-    const real = c.truth.bills.filter((t) => t.kind === 'card');
-    return i > 0 || !real.length ? [] : [{ id: `c${i}`, name: b.name, amount: real.reduce((s, t) => s + t.amount, 0), dueDate: real[0].dueDate, replaces: b.billId, enteredOn: c.asOf }];
+  let left = c.truth.bills.filter((t) => t.kind === 'card');
+  const addedBills = safeToSpend(input).cardsToCheck.map((q, i) => {
+    const real = left.filter((t) => sameCard(q.name, t.name));
+    left = left.filter((t) => !real.includes(t));
+    return {
+      id: `c${i}`, name: q.name, replaces: q.billId, enteredOn: c.asOf,
+      amount: real.reduce((s, t) => s + t.amount, 0), dueDate: real[0]?.dueDate ?? safeToSpend(input).until,
+    };
   });
   return answer(safeToSpend({ ...input, addedBills }));
 };

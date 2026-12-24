@@ -14,6 +14,7 @@ const MONTHLY: { inDays: number; narration: string; amount: (monthsAgo: number) 
   { inDays: 3, narration: 'VSI/NETFLIX COM/AUTOPAY', amount: () => 649 },
   { inDays: 4, narration: 'BBPS/TATA POWER ELECTRICITY', amount: (m) => [1420, 1180, 1050, 1310, 1660, 1890][m % 6] },
   { inDays: 5, narration: 'ACH D- HDFC CREDILA EDUCATION LOAN', amount: () => 4500 },
+  { inDays: 7, narration: 'BBPS/CREDIT CARD BILL', amount: (m) => [5200, 6900, 4300, 7400, 5800, 6100][m % 6] },
   { inDays: -4, narration: 'VSI/SPOTIFY INDIA/AUTOPAY', amount: () => 119 },
   { inDays: -6, narration: 'ACH D- INDEX FUND SIP', amount: () => 3000 },
 ];

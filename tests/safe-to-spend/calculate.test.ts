@@ -88,9 +88,9 @@ describe('safeToSpend', () => {
     ].map(([d, amount]) => ({ accountId: 'a', date: `2026-${d}`, amount: Number(amount), direction: 'debit' as const, narration: 'UPI-CRED CLUB-cred.club' }));
     const cardInput = (more: Partial<SafeToSpendInput> = {}) => input({ transactions: [...salary, ...card], ...more });
 
-    it('holds what is usually still paid from here to payday', () => {
+    it('holds the most still paid from here to payday', () => {
       // The same 22 days in earlier months came to 3900, 6500, 6600, 4800 and 4100.
-      expect(safeToSpend(cardInput()).bills).toMatchObject([{ name: 'Cred Club', kind: 'card', amount: 6500, estimated: true }]);
+      expect(safeToSpend(cardInput()).bills).toMatchObject([{ name: 'Cred Club', kind: 'card', amount: 6600, estimated: true }]);
     });
 
     it('uses the real amount once entered, less what is paid after that', () => {
@@ -105,6 +105,59 @@ describe('safeToSpend', () => {
     it('is not confused by a metro card', () => {
       const metro = card.map((t) => ({ ...t, amount: 200, narration: 'UPI-METRO CARD-TOPUP' }));
       expect(safeToSpend(input({ transactions: [...salary, ...metro] })).bills.filter((b) => b.kind === 'card' && b.estimated)).toEqual([]);
+    });
+  });
+
+  describe('asking for a card bill', () => {
+    const cardOn = (day: string, amounts: number[], narration = 'IB BILLPAY DR-HDFC CREDIT CARD-918273') =>
+      months.slice(5 - amounts.length, 5).map((m, i) => ({ accountId: 'a', date: `${m}-${day}`, amount: amounts[i], direction: 'debit' as const, narration }));
+    const swings = cardOn('20', [9000, 14000, 6000, 11000, 8000]);
+    const on = (asOf: string, more: Partial<SafeToSpendInput> = {}) => safeToSpend(input({ asOf, transactions: [...salary, ...swings], ...more }));
+
+    it('holds the most it has come to lately and asks', () => {
+      const r = on('2026-12-10');
+      expect(r.bills).toMatchObject([{ amount: 14000, estimated: true }]);
+      expect(r.cardsToCheck).toMatchObject([{ name: 'Credit card', guess: 14000, low: 6000, dueDate: '2026-12-20' }]);
+    });
+
+    it('waits until the bill can be out, and leaves a steady card alone', () => {
+      const late = cardOn('28', [9000, 14000, 6000, 11000, 8000]);
+      expect(on('2026-12-03', { transactions: [...salary, ...late] })).toMatchObject({ bills: [{ amount: 14000 }], cardsToCheck: [] });
+      expect(on('2026-12-10', { transactions: [...salary, ...late] }).cardsToCheck).toHaveLength(1);
+      expect(on('2026-12-10', { transactions: [...salary, ...cardOn('20', [5000, 5200, 5100, 5300, 5250])] }).cardsToCheck).toEqual([]);
+    });
+
+    it('expects and asks about a card paid only once so far', () => {
+      const r = on('2026-12-10', { transactions: [...salary, ...cardOn('20', [7000])] });
+      expect(r.bills).toMatchObject([{ amount: 7000, confidence: 'low' }]);
+      expect(r.cardsToCheck).toMatchObject([{ guess: 7000 }]);
+    });
+
+    it('does not mix it up with a metro card', () => {
+      const metro = Array.from({ length: 20 }, (_, i) => ({ accountId: 'a', date: `2026-${months[Math.floor(i / 4)].slice(5)}-${10 + (i % 4) * 4 + (i % 3)}`, amount: 100 + i * 7, direction: 'debit' as const, narration: 'UPI-DELHI METRO CARD-TOPUP' }));
+      expect(on('2026-12-10', { transactions: [...salary, ...swings, ...metro] }).cardsToCheck).toMatchObject([{ guess: 14000, dueDate: '2026-12-20' }]);
+    });
+
+    it('takes "nothing to pay" until payday, then expects the card again', () => {
+      const [{ billId }] = on('2026-12-10').cardsToCheck;
+      const addedBills = [{ id: 'n', name: 'Card', amount: 0, dueDate: '2027-01-01', replaces: billId, enteredOn: '2026-12-10' }];
+      expect(on('2026-12-15', { addedBills })).toMatchObject({ bills: [], cardsToCheck: [] });
+      const paid = [...salary, { ...salary[0], date: '2027-01-01' }, ...swings, { ...swings[0], date: '2026-12-20' }];
+      expect(on('2027-01-02', { transactions: paid, addedBills }).cardsToCheck).toHaveLength(1);
+    });
+
+    it('keeps the bill after the one that was answered', () => {
+      // No salary, so the figure looks 30 days ahead and can hold two bills.
+      const [{ billId }] = on('2026-12-19', { transactions: swings }).cardsToCheck;
+      const addedBills = [{ id: 'c', name: 'Card', amount: 5000, dueDate: '2026-12-22', replaces: billId, enteredOn: '2026-12-19' }];
+      expect(on('2026-12-22', { transactions: swings, addedBills }).bills.map((b) => [b.dueDate, b.amount])).toEqual([['2026-12-22', 5000], ['2027-01-20', 14000]]);
+    });
+
+    it('says when a no rests on the guess', () => {
+      const r = on('2026-12-10');
+      expect(canAfford(r.available + 7000, r)).toMatchObject({ answer: 'no', dependsOnCard: true });
+      expect(canAfford(r.available + 9000, r)).toMatchObject({ answer: 'no', dependsOnCard: false });
+      expect(canAfford(1000, r).dependsOnCard).toBe(false);
     });
   });
 
