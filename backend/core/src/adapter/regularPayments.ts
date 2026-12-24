@@ -31,6 +31,7 @@ export async function regularPaymentsForUser(userId: string, asOf = todayInIndia
   })), asOf);
   const horizon = toIso(toDay(asOf) + 400);
   return bills
+    .filter((b) => b.kind !== 'card' || b.timesPaid > 1) // one payment on a new card isn't regular yet
     .flatMap((b): RegularPayment[] => {
       const [next] = dueDates(b, asOf, horizon);
       if (!next) return []; // not paid for a while, so probably cancelled

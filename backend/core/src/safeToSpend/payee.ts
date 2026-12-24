@@ -51,6 +51,8 @@ export function groupByPayee<T extends MoneyTransaction>(txns: T[]): { words: st
   const merged: { words: string[]; txns: T[] }[] = [];
   for (const g of [...groups.values()].sort((a, b) => b.txns.length - a.txns.length)) {
     const home = merged.find((m) => {
+      // "CREDIT CARD" comes down to the word CARD, which a metro card shares.
+      if (isCredit(m.txns[0].narration) !== isCredit(g.txns[0].narration)) return false;
       const shared = total(g.words.filter((w) => m.words.includes(w)));
       const smaller = Math.min(total(g.words), total(m.words));
       return smaller > 0 && shared / smaller >= 0.6;
@@ -83,6 +85,15 @@ export function billKind(text: string): BillKind {
 /** Money owed for earlier spending. Narrower than the 'card' kind, which a metro card would match. */
 export const isCredit = (text: string): boolean =>
   /CREDIT ?CARD|\bCRED\b|LAZYPAY|PAY ?LATER|\bSIMPL\b|ONECARD|SBI ?CARD|\bCC ?(BILL|PAY)/.test(text.toUpperCase().replace(/[^A-Z0-9]+/g, ' '));
+
+/**
+ * Whether two bill ids mean the same bill. A card's id ends in the rhythm it is paid in, and that
+ * can change as payments come in. What the person said about the card still holds.
+ */
+export function sameBill(a: string, b: string): boolean {
+  const card = (id: string) => id.replace(/-(1m|card)(?=-\d+$|$)/, '');
+  return a === b || (isCredit(a) && card(a) === card(b));
+}
 
 /** Collected by a standing instruction, so it will be taken whether or not anyone remembers. */
 export const isMandate = (narration: string): boolean => /(^|[^A-Z])(ACH ?-?D?R?|NACH|ECS|E?MANDATE|SI|VSI|AUTOPAY)([^A-Z]|$)/i.test(narration);

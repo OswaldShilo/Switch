@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { CARD_CHECK_PEOPLE } from './mock/cardCheck.js';
 import { buildCases } from './mock/generate.js';
 import { HELD_BACK_PEOPLE } from './mock/heldBack.js';
 import { MESSY_CHECK_PEOPLE } from './mock/messyCheck.js';
 import { PEOPLE } from './mock/people.js';
 import { scoreCase, summarize } from './score.js';
-import { bankBalance, current } from './versions.js';
+import { bankBalance, cardAnswered, current } from './versions.js';
 
 // Floors, set a little under the scores at the time of writing, so a change that makes the
 // figure worse fails here. `pnpm --filter @switch/tests eval:safe-to-spend` has the full picture.
@@ -18,6 +19,15 @@ describe('safe-to-spend on mock people', () => {
     expect(s.right / s.cases).toBeGreaterThanOrEqual(right);
     expect(s.tooHigh / s.cases).toBeLessThanOrEqual(tooHigh);
     expect(s.billsFound / s.billsDue).toBeGreaterThanOrEqual(0.93);
+  });
+
+  it.each([
+    ['messy', MESSY_CHECK_PEOPLE, 31],
+    ['card', CARD_CHECK_PEOPLE, 41],
+  ] as const)('%s people get the right figure once they answer about their cards', (_name, people, seed) => {
+    const s = summarize(buildCases([...people], [seed]).map((c) => scoreCase(c, cardAnswered(c))));
+    expect(s.right / s.cases).toBeGreaterThanOrEqual(0.93);
+    expect(s.tooHigh).toBe(0);
   });
 
   it('gives the correct answers full marks and the bare balance poor ones', () => {

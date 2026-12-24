@@ -53,7 +53,7 @@ afterAll(async () => {
 });
 
 describe('sample account', () => {
-  it('has a payday and the same five bills whatever day it is started', () => {
+  it('has a payday and the same six bills whatever day it is started', () => {
     for (let i = 0; i < 400; i += 1) {
       const asOf = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
       const txns = sampleTransactions(asOf);
@@ -64,7 +64,8 @@ describe('sample account', () => {
         transactions: txns.map((t) => ({ accountId: 'a', date: t.txnDate, amount: Number(t.amount), direction: t.direction, narration: t.narration })),
       });
       expect(r.cautions, asOf).toEqual([]);
-      expect(r.bills.map((b) => b.kind), asOf).toEqual(['rent', 'subscription', 'utilities', 'loan', 'phone']);
+      expect(r.bills.map((b) => b.kind), asOf).toEqual(['rent', 'subscription', 'utilities', 'loan', 'phone', 'card']);
+      expect(r.cardsToCheck, asOf).toMatchObject([{ name: 'Credit card', guess: 7400, low: 4300 }]);
     }
   });
 
@@ -146,6 +147,24 @@ describe('correcting the bills', () => {
     expect(after.bills.at(-1)).toMatchObject({ billId: `added-${now.body.id}`, name: 'Wedding gift' });
     expect(after.laterBills).toMatchObject([{ name: 'Trip', amount: 9000, dueDate: later }]);
     expect((await get('/safe-to-spend', OTHER)).status).toBe(404);
+  });
+
+  it('asks for the card bill, takes nothing to pay for an answer, and can undo it', async () => {
+    const before = (await get('/safe-to-spend')).body;
+    const [card] = before.cardsToCheck;
+    expect(card.guess).toBeGreaterThan(0);
+    const answer = (amount: number, due_date: string) => post('/bills', { bill_id: card.billId, name: card.name, amount, due_date });
+
+    expect((await answer(2000, card.dueDate)).status).toBe(201);
+    expect((await get('/safe-to-spend')).body).toMatchObject({ available: before.available + card.guess - 2000, cardsToCheck: [], nothingDue: [] });
+
+    expect((await answer(0, before.until)).status).toBe(201);
+    const none = (await get('/safe-to-spend')).body;
+    expect(none).toMatchObject({ available: before.available + card.guess, cardsToCheck: [], laterBills: [], nothingDue: [{ name: card.name, until: before.until }] });
+
+    await del(`/bills/${none.nothingDue[0].id}`);
+    expect((await get('/safe-to-spend')).body.cardsToCheck).toEqual(before.cardsToCheck);
+    expect((await post('/bills', { name: 'x', amount: 0, due_date: before.until })).status).toBe(400);
   });
 
   it('refuses dates that have passed or do not exist', async () => {

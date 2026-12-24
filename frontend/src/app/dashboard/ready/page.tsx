@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { CardQuestions } from '@/components/CardQuestions';
 import { WorkingEditor } from '@/components/WorkingEditor';
 import { RuleForm } from '@/components/RuleForm';
 import { buttonVariants } from '@/components/ui/button';
@@ -28,6 +29,7 @@ export default async function ReadyPage() {
           It can’t see cash or accounts you haven’t connected, so add anything that’s missing.
         </p>
       </div>
+      <CardQuestions figure={figure} accessToken={accessToken} />
       {figure.rules.length === 0 && (
         <Card>
           <CardHeader><CardTitle>Is there money you never want to touch?</CardTitle></CardHeader>

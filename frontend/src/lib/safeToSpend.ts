@@ -15,6 +15,14 @@ export interface BillLine {
   why: string;
 }
 
+export interface CardQuestion {
+  billId: string;
+  name: string;
+  guess: number;
+  low: number;
+  dueDate: string;
+}
+
 export interface SafeToSpend {
   asOf: string;
   payday: string | null;
@@ -22,6 +30,7 @@ export interface SafeToSpend {
   balance: number;
   bills: BillLine[];
   billsTotal: number;
+  cardsToCheck: CardQuestion[];
   rules: { ruleId: string; label: string; amount: number; alreadyPaid: number }[];
   rulesTotal: number;
   available: number;
@@ -34,6 +43,7 @@ export interface SafeToSpend {
   sample: boolean;
   ignored: { id: string; name: string }[];
   laterBills: { id: string; name: string; amount: number; dueDate: string }[];
+  nothingDue: { id: string; name: string; until: string }[];
 }
 
 export interface Affordability {
@@ -41,6 +51,7 @@ export interface Affordability {
   answer: 'yes' | 'tight' | 'no';
   leftAfter: number;
   shortBy: number;
+  dependsOnCard: boolean;
   working: SafeToSpend;
 }
 

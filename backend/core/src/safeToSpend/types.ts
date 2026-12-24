@@ -71,9 +71,21 @@ export interface RuleLine { ruleId: string; label: string; amount: number; alrea
 
 export type Caution = 'PAYDAY_UNKNOWN' | 'PAYDAY_LATE' | 'PAYDAY_VARIES' | 'SHORT_HISTORY' | 'BALANCE_OLD' | 'BILL_OVERDUE';
 
+/** A card bill Switch can only guess at, that matters before payday and that the person can look up. */
+export interface CardQuestion {
+  billId: string;
+  name: string;
+  /** what the figure holds until the person answers: the most it has come to lately */
+  guess: number;
+  /** the least it has come to lately */
+  low: number;
+  dueDate: string;
+}
+
 export interface AddedBill {
   id: string;
   name: string;
+  /** with `replaces`, 0 means nothing is left to pay up to dueDate */
   amount: number;
   dueDate: string;
   /** billId this is the real amount for: it takes the place of Switch's estimate */
@@ -104,6 +116,8 @@ export interface SafeToSpend {
   balance: number;
   bills: BillLine[];
   billsTotal: number;
+  /** the real bills worth asking the person for, soonest first */
+  cardsToCheck: CardQuestion[];
   rules: RuleLine[];
   rulesTotal: number;
   /** balance - billsTotal - rulesTotal; below zero means the money is already spoken for */
