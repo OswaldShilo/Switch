@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AffordCheck } from '@/components/AffordCheck';
+import { CardQuestions } from '@/components/CardQuestions';
 import { SampleButton } from '@/components/SampleButton';
 import { Welcome } from '@/components/Welcome';
 import { WorkingEditor } from '@/components/WorkingEditor';
@@ -64,6 +65,8 @@ export default async function HomePage() {
           </ul>
         )}
       </section>
+
+      <CardQuestions figure={figure} accessToken={accessToken} />
 
       <div className="grid items-start gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">

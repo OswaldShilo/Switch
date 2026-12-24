@@ -75,6 +75,9 @@ function carefulAmount(amounts: number[], days: number[], nextDue: number, seaso
   return careful(amounts.slice(-6));
 }
 
+/** Card bills swing too much to predict, and a guess that is too low lets the bill money be spent. */
+const cardGuess = (recent: number[]): number => Math.max(...recent);
+
 function careful(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   return s[Math.ceil(0.75 * (s.length - 1))];
@@ -128,7 +131,13 @@ export function findBills(transactions: MoneyTransaction[], asOf: string): Found
   // A bill that moved to a payee already found in its own right is that same bill.
   bills = bills.filter((b, i) => !bills.some((o, j) => j !== i && o.payments.length > b.payments.length && o.payments.includes(b.payments[b.payments.length - 1])));
 
-  const irregular = leftovers.map((g) => irregularCard(g, asOf)).filter((b) => b !== null);
+  const irregular: RecurringBill[] = [];
+  for (const g of leftovers) {
+    const often = irregularCard(g, asOf);
+    const recent = often ? null : newCard(g, asOf);
+    if (often) irregular.push(often);
+    else if (recent) bills.push(recent);
+  }
   const seen = new Map<string, number>();
   return {
     bills: bills.map((b) => {
@@ -203,8 +212,36 @@ function irregularCard(g: Group, asOf: string): RecurringBill | null {
   };
 }
 
-/** What has usually still been paid between this point and payday, looking at the same stretch of earlier months. */
-export function stillToCome(bill: RecurringBill, asOf: string, until: string, historyStart: string): { amount: number; date: string } | null {
+/**
+ * A card with too few payments to show a rhythm. Leaving it out would call the whole bill spendable,
+ * so expect another like the biggest so far, a month after the last one, and let the person correct it.
+ */
+function newCard(g: Group, asOf: string): RecurringBill | null {
+  const last = g.txns[g.txns.length - 1];
+  const payeeText = `${g.words.join(' ')} ${last.narration}`;
+  if (!isCredit(payeeText) || toDay(asOf) - toDay(last.date) > 45) return null;
+  // Payments within four weeks of each other went towards the same bill.
+  const totals = g.txns.map((t) => g.txns
+    .filter((o) => o.date <= t.date && toDay(t.date) - toDay(o.date) < 28)
+    .reduce((s, o) => s + o.amount, 0));
+  return {
+    id: [...g.words.slice(0, 3), 'card'].join('-').toLowerCase(),
+    name: displayName(g.words, last.narration),
+    kind: 'card',
+    amount: Math.max(...totals),
+    estimated: true,
+    every: { unit: 'months', count: 1 },
+    lastPaid: last.date,
+    timesPaid: g.txns.length,
+    confidence: 'low',
+    dayOfMonth: Number(last.date.slice(8)),
+    payeeText,
+    payments: g.txns,
+  };
+}
+
+/** The most still paid between this point and payday, going by the same stretch of earlier months. */
+export function stillToCome(bill: RecurringBill, asOf: string, until: string, historyStart: string): { amount: number; date: string; low: number } | null {
   const now = toDay(asOf);
   const end = toDay(until);
   const back = (day: number, k: number) => dayInMonth(monthIndex(day) - k, new Date(day * 86_400_000).getUTCDate());
@@ -218,8 +255,8 @@ export function stillToCome(bill: RecurringBill, asOf: string, until: string, hi
     if (paid.length) firsts.push(toDay(paid[0].date) - from);
   }
   if (totals.length < 2) return null;
-  const amount = careful(totals);
-  return amount > 0 ? { amount, date: toIso(Math.min(end, now + Math.round(median(firsts)))) } : null;
+  const amount = cardGuess(totals);
+  return amount > 0 ? { amount, low: Math.min(...totals), date: toIso(Math.min(end, now + Math.round(median(firsts)))) } : null;
 }
 
 function asBill(txns: MoneyTransaction[], words: string[], asOf: string, partOfGroup: boolean): RecurringBill | null {
@@ -251,11 +288,14 @@ function asBill(txns: MoneyTransaction[], words: string[], asOf: string, partOfG
   if (!fit || !confidence) return null;
 
   const id = [...words.slice(0, 3), `${fit.every.count}${fit.every.unit[0]}`].join('-').toLowerCase();
+  const guess = () => isCredit(`${words.join(' ')} ${text}`)
+    ? cardGuess(amounts.slice(-6))
+    : carefulAmount(amounts, days, occurrenceAfter(lastDay, fit.every, fit.dom, 1), kind === 'utilities');
   return {
     id,
     name: displayName(words, text),
     kind,
-    amount: isSteady || n === 1 ? amounts[n - 1] : carefulAmount(amounts, days, occurrenceAfter(lastDay, fit.every, fit.dom, 1), kind === 'utilities'),
+    amount: isSteady || n === 1 ? amounts[n - 1] : guess(),
     estimated: !isSteady && n > 1,
     every: fit.every,
     lastPaid: txns[n - 1].date,

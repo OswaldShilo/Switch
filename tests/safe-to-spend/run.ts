@@ -7,7 +7,7 @@ import { HELD_BACK_PEOPLE } from './mock/heldBack.js';
 import { MESSY_CHECK_PEOPLE } from './mock/messyCheck.js';
 import { PEOPLE } from './mock/people.js';
 import { scoreCase, summarize, type CaseScore, type Summary } from './score.js';
-import { bankBalance, cardEntered, current, oldDetector } from './versions.js';
+import { bankBalance, cardAnswered, current, oldDetector } from './versions.js';
 
 // Scores safe-to-spend on mock people. No database, network or model needed.
 //
@@ -41,7 +41,7 @@ if (has('baseline')) {
 }
 const now = cases.map((c) => scoreCase(c, current(c)));
 results.push(['Safe to spend', now]);
-results.push(['Card bill entered', cases.map((c) => scoreCase(c, cardEntered(c)))]);
+results.push(['Card question answered', cases.map((c) => scoreCase(c, cardAnswered(c)))]);
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '-');
 const rows: [string, (s: Summary) => string][] = [
@@ -58,11 +58,11 @@ const rows: [string, (s: Summary) => string][] = [
 ];
 const summaries = results.map(([name, scores]) => [name, summarize(scores)] as const);
 console.log(`People: ${set}, ${cases.length} cases\n`);
-console.log(''.padEnd(32) + summaries.map(([n]) => n.padStart(20)).join(''));
-for (const [label, f] of rows) console.log(label.padEnd(32) + summaries.map(([, s]) => f(s).padStart(20)).join(''));
+console.log(''.padEnd(32) + summaries.map(([n]) => n.padStart(24)).join(''));
+for (const [label, f] of rows) console.log(label.padEnd(32) + summaries.map(([, s]) => f(s).padStart(24)).join(''));
 console.log('\nBills found, by kind');
 const kinds = Object.keys(summaries[0][1].byKind).sort();
-for (const k of kinds) console.log(`  ${k}`.padEnd(32) + summaries.map(([, s]) => `${s.byKind[k].found}/${s.byKind[k].due}`.padStart(20)).join(''));
+for (const k of kinds) console.log(`  ${k}`.padEnd(32) + summaries.map(([, s]) => `${s.byKind[k].found}/${s.byKind[k].due}`.padStart(24)).join(''));
 
 if (has('misses')) {
   console.log('\nWrong figures, or wrong bills');

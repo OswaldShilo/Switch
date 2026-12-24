@@ -16,6 +16,8 @@ export interface SafeToSpendView extends SafeToSpend {
   ignored: { id: string; name: string }[];
   /** bills the user added that fall after this payday, so they aren't in the figure yet */
   laterBills: { id: string; name: string; amount: number; dueDate: string }[];
+  /** bills the user said they have nothing to pay on for now; `id` undoes it */
+  nothingDue: { id: string; name: string; until: string }[];
 }
 export interface AffordabilityView extends Affordability { working: SafeToSpendView }
 
@@ -106,7 +108,8 @@ export async function safeToSpendForUser(userId: string, asOf = todayInIndia()):
       accounts: spendable.map((a) => ({ bank: a.bank, maskedNumber: a.maskedNumber, balance: Number(a.balance), fetchedAt: a.fetchedAt.toISOString() })),
       sample: rows.some((r) => r.fipId === SAMPLE_FIP_ID),
       ignored: ignored.map((c) => ({ id: c.id, name: c.name })),
-      laterBills: added.filter((b) => b.dueDate > figure.until),
+      laterBills: added.filter((b) => b.amount > 0 && b.dueDate > figure.until),
+      nothingDue: added.filter((b) => b.amount === 0 && b.dueDate >= asOf).map((b) => ({ id: b.id, name: b.name, until: b.dueDate })),
     },
   };
 }

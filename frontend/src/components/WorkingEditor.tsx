@@ -19,6 +19,8 @@ export function WorkingEditor({ figure, accessToken }: { figure: SafeToSpend; ac
   const [adding, setAdding] = useState<'bill' | 'rule' | null>(null);
   const [correcting, setCorrecting] = useState<string | null>(null);
 
+  // These are already asked about above the working.
+  const asked = (b: BillLine) => figure.cardsToCheck.some((c) => c.billId === b.billId);
   const removeCorrection = (id: string) => run(() => apiSend('DELETE', `/api/bills/${id}`, accessToken));
   const dropBill = (b: BillLine) =>
     b.billId.startsWith(ADDED_PREFIX)
@@ -32,7 +34,7 @@ export function WorkingEditor({ figure, accessToken }: { figure: SafeToSpend; ac
         billAction={(b) => (
           <>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
-              {b.estimated && (
+              {b.estimated && !asked(b) && (
                 <button type="button" className={LINK} aria-expanded={correcting === b.billId} onClick={() => setCorrecting(correcting === b.billId ? null : b.billId)} aria-label={`Enter the real amount for ${b.name}`}>
                   Enter the real amount
                 </button>
@@ -51,12 +53,18 @@ export function WorkingEditor({ figure, accessToken }: { figure: SafeToSpend; ac
         )}
       />
 
-      {(figure.ignored.length > 0 || figure.laterBills.length > 0) && (
+      {(figure.ignored.length > 0 || figure.laterBills.length > 0 || figure.nothingDue.length > 0) && (
         <ul className="space-y-1 text-xs text-muted-foreground">
           {figure.ignored.map((b) => (
             <li key={b.id}>
               Not counting {b.name}.{' '}
               <button type="button" className={LINK} disabled={busy} onClick={() => removeCorrection(b.id)} aria-label={`Count ${b.name} again`}>Count it again</button>
+            </li>
+          ))}
+          {figure.nothingDue.map((b) => (
+            <li key={b.id}>
+              You said there’s nothing to pay on {b.name} until {dayLabel(b.until)}.{' '}
+              <button type="button" className={LINK} disabled={busy} onClick={() => removeCorrection(b.id)} aria-label={`Undo nothing to pay on ${b.name}`}>Undo</button>
             </li>
           ))}
           {figure.laterBills.map((b) => (
