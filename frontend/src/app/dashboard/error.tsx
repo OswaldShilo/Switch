@@ -1,23 +1,24 @@
 'use client';
 
-// Sits next to dashboard/layout.tsx, so Next.js wraps that layout's {children} slot in an
-// error boundary using this as the fallback — covers every nested route under /dashboard/*.
-// Without this file, any thrown error in a server page (an apiGet() non-2xx, a failed
-// analysis-service call, etc.) showed Next's raw crash overlay instead of something a user
-// could recover from.
-export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+import { useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+
+// Covers every page under /dashboard. The error itself goes to the server log: in production its
+// message is hidden from the browser, so showing it only confused people.
+export default function DashboardError({ reset }: { error: Error; reset: () => void }) {
+  const router = useRouter();
+  const [retrying, startRetry] = useTransition();
+  const retry = () =>
+    startRetry(() => {
+      router.refresh(); // reset() alone would show the same failed result again
+      reset();
+    });
   return (
-    <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
-      <p className="text-sm font-medium text-foreground">Something went wrong loading this page.</p>
-      <p className="max-w-sm text-xs text-muted-foreground">
-        {error.message || 'An unexpected error occurred.'}
-      </p>
-      <button
-        onClick={reset}
-        className="inline-flex items-center px-4 py-2 text-xs font-semibold text-city-dark bg-brand hover:bg-brand-light active:translate-y-0.5 rounded-xl shadow-pixel-sm border border-city-dark transition-all"
-      >
-        Try again
-      </button>
+    <div className="flex flex-col items-center gap-4 py-24 text-center">
+      <h1 className="text-xl font-semibold">Switch couldn’t load this page</h1>
+      <p className="max-w-sm text-sm text-muted-foreground">It couldn’t get your data from its server. Nothing has been changed or lost.</p>
+      <Button size="lg" onClick={retry} disabled={retrying}>{retrying ? 'Trying…' : 'Try again'}</Button>
     </div>
   );
 }

@@ -16,7 +16,7 @@ function Line({ label, note, amount, minus, action }: { label: ReactNode; note?:
 }
 
 function billNote(b: BillLine): string {
-  const when = b.overdue ? 'Usually paid by now' : `Due ${dayLabel(b.dueDate)}`;
+  const when = b.overdue ? 'Usually paid by now' : `${b.estimated ? 'Due around' : 'Due'} ${dayLabel(b.dueDate)}`;
   return [when, b.estimated && 'estimate', b.confidence === 'low' && 'possible bill'].filter(Boolean).join(' · ');
 }
 

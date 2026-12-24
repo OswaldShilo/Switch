@@ -38,15 +38,18 @@ export function ConnectFlow({
 
   const [fipId, setFipId] = useState('');
   const [mobile, setMobile] = useState('');
+  // People paste numbers as +91 98765 43210 or 098765 43210.
+  const digits = mobile.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+  const validMobile = digits.length === 10;
   const [step, setStep] = useState<Step>('select');
   const [consent, setConsent] = useState<ConsentState | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleConnect() {
-    if (!fipId || !mobile.trim()) return;
+    if (!fipId || !validMobile) return;
     setError(null);
     try {
-      const data = await postJson<ConsentState>('/api/consents', accessToken, { fipId, mobile });
+      const data = await postJson<ConsentState>('/api/consents', accessToken, { fipId, mobile: digits });
       setConsent(data);
       if (data.status === 'ACTIVE') {
         await fetchData(data.consentId);
@@ -135,6 +138,7 @@ export function ConnectFlow({
                   key={bank.fipId}
                   type="button"
                   disabled={isConnected || step !== 'select'}
+                  aria-pressed={fipId === bank.fipId}
                   onClick={() => setFipId(bank.fipId)}
                   className={`flex items-center justify-between rounded-md border px-4 py-3 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${
                     fipId === bank.fipId ? 'border-primary bg-primary/5' : 'border-input'
@@ -153,13 +157,15 @@ export function ConnectFlow({
                 Mobile number registered with {banks.find((b) => b.fipId === fipId)?.name}
                 <input
                   type="tel"
+                  autoComplete="tel"
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value)}
                   placeholder="9999999999"
                   className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 />
               </label>
-              <Button onClick={handleConnect} disabled={mobile.trim().length === 0}>
+              <p className="text-xs text-muted-foreground">10 digits. For the demo banks, any number works.</p>
+              <Button onClick={handleConnect} size="lg" disabled={!validMobile}>
                 Connect
               </Button>
             </div>

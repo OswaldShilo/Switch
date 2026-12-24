@@ -1,9 +1,10 @@
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { loadMatcher } from '../categorize/rules.js';
 import { db } from '../db/client.js';
 import { accounts, billCorrections, consents, transactions, users } from '../db/schema.js';
+import { seedDefaultCategoryRules } from '../db/seed/categoryRules.js';
 import { SAMPLE_ACCOUNT, sampleTransactions } from '../db/seed/sampleAccount.js';
 import { toDay, toIso } from '../safeToSpend/dates.js';
-import { categorizeTransactions } from './categorize.js';
 import type { ToolResult } from './types.js';
 
 /** Marks the made-up account. It isn't a bank, so it never appears in the list of banks. */
@@ -48,7 +49,18 @@ export async function startSample(userId: string, asOf: string): Promise<ToolRes
 /** Categories for the Spending page, from the fixed rules only. Makes no model call. */
 async function categorizeByRules(userId: string, accountId: string): Promise<void> {
   try {
-    await categorizeTransactions(userId, accountId, { classifyBatch: async () => [] });
+    await seedDefaultCategoryRules();
+    const match = await loadMatcher(userId);
+    const rows = await db.select().from(transactions).where(and(eq(transactions.accountId, accountId), isNull(transactions.category)));
+    const byCategory = new Map<string, string[]>();
+    for (const t of rows) {
+      const category = match(t);
+      if (category) byCategory.set(category, [...(byCategory.get(category) ?? []), t.id]);
+    }
+    // One update per category, not one per transaction, so connecting a bank stays quick.
+    for (const [category, ids] of byCategory) {
+      await db.update(transactions).set({ category, confidence: '1.00', categorizedBy: 'rule' }).where(inArray(transactions.id, ids));
+    }
   } catch (err) {
     // The account is still usable without categories.
     console.error('Categorizing a new account failed:', err);

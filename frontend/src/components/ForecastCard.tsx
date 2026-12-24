@@ -40,7 +40,7 @@ export function ForecastCard({ forecasts }: { forecasts: ForecastItem[] }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CardTitle className="text-base font-medium text-brand-dark">
-              3-Month Financial Forecast
+              Next 3 months, if things carry on
             </CardTitle>
           </div>
           <Badge variant="outline" className="text-xs text-brand-dark border-brand/40">

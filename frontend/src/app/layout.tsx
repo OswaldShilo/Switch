@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Switch — Your money, understood.",
-  description: "Switch connects to your bank and turns raw transactions into deterministic answers for you and any AI you use.",
+  title: { default: "Switch: know what’s safe to spend", template: "%s · Switch" },
+  description: "Your balance, minus the bills due before payday and the money you never want to touch, with the working shown.",
 };
 
 export default function RootLayout({

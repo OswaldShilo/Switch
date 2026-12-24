@@ -14,13 +14,13 @@ export function RunAnalysisButton({ accountIds, accessToken }: { accountIds: str
   async function handleRun() {
     try {
       setRunning(true);
-      setStatusText('Running ML Pipelines...');
+      setStatusText('Looking for patterns…');
       await Promise.all(accountIds.map((id) => triggerAllPipelines(id, accessToken)));
-      setStatusText('Insights Updated!');
+      setStatusText('Up to date');
       setTimeout(() => setStatusText(null), 2500);
       router.refresh();
     } catch (err) {
-      setStatusText('Analysis Failed');
+      setStatusText('That didn’t work. Try again.');
       setTimeout(() => setStatusText(null), 3000);
     } finally {
       setRunning(false);
@@ -37,7 +37,7 @@ export function RunAnalysisButton({ accountIds, accessToken }: { accountIds: str
         className="border-brand/30 bg-brand-subtle text-brand-dark hover:bg-brand-mint hover:text-brand-dark transition-all shadow-sm"
       >
         <PixelDot className={running ? 'bg-brand animate-pulse mr-1.5' : 'bg-brand-dark mr-1.5'} />
-        {running ? 'Running ML Engine...' : 'Run ML Analysis'}
+        {running ? 'Working…' : 'Update insights'}
       </Button>
       {statusText && (
         <span className="text-xs font-medium text-muted-foreground animate-fade-in">

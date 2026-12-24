@@ -35,6 +35,10 @@ export function createChatRouter(sendMessage: SendMessageFn = sendChatMessage) {
       res.status(400).json({ error: 'history must be up to 20 earlier messages' });
       return;
     }
+    if (sendMessage === sendChatMessage && !process.env.OPEN_ROUTER_API_KEY) {
+      res.status(503).json({ error: 'Chat has no AI model key yet', code: 'CHAT_NOT_SET_UP' });
+      return;
+    }
     try {
       const result = await sendMessage(req.userId!, message, { memoryEnabled: memory_enabled ?? true, safeToSpend: true, history: earlier.data });
       res.json(result);

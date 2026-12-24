@@ -9,11 +9,19 @@ An MCP server *and* a complete app that plugs India's RBI-regulated Account Aggr
 
 ```bash
 pnpm install
-cp .env.example backend/core/.env   # fill in DATABASE_URL, Supabase keys, OPEN_ROUTER_API_KEY
-pnpm db:up && pnpm db:migrate && pnpm db:seed
+cp .env.example backend/core/.env   # works as it is; the optional keys are explained inside
+pnpm db:up
+pnpm db:generate && pnpm db:migrate
 pnpm --filter @switch/server dev    # http://localhost:3001
 pnpm --filter @switch/web dev       # http://localhost:3000
 ```
+
+Open http://localhost:3000, choose **Get started**, then **Use sample data**. Without Supabase keys,
+everyone is signed in as one demo user. Chat needs `OPEN_ROUTER_API_KEY`; the rest works without it.
+Run `db:generate` and `db:migrate` again after pulling changes to the database.
+
+`pnpm db:seed` loads the dataset behind the paper's evaluation into the demo user, replacing what is
+there. Its bills all fall early in the month, so use the sample data to try the app.
 
 For the Python analysis service, migrations, and the full test commands, see `backend/analysis/` and `tests/eval/RUNBOOK.md`.
 

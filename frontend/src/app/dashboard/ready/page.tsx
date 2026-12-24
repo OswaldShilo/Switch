@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { WorkingEditor } from '@/components/WorkingEditor';
@@ -7,7 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getAccessToken, getSafeToSpend } from '@/lib/dashboardData';
 import { dayLabel } from '@/lib/format';
 
-/** The last step of setup: check what Switch found, and set the first rule. */
+export const metadata: Metadata = { title: 'Check your bills' };
+
 export default async function ReadyPage() {
   const accessToken = await getAccessToken();
   const figure = await getSafeToSpend(accessToken);
