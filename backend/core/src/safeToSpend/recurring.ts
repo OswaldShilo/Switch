@@ -1,5 +1,5 @@
 import { dayInMonth, lastWorkingDay, median, monthIndex, toDay, toIso } from './dates.js';
-import { billKind, displayName, groupByPayee, isBillPay, isCash, isMandate } from './payee.js';
+import { billKind, displayName, groupByPayee, isBillPay, isCash, isCredit, isMandate } from './payee.js';
 import type { MoneyTransaction, RecurringBill } from './types.js';
 
 export type Every = RecurringBill['every'];
@@ -72,8 +72,12 @@ function carefulAmount(amounts: number[], days: number[], nextDue: number, seaso
     const lastYear = days.findIndex((d) => Math.abs(nextDue - 365 - d) <= 20);
     if (lastYear >= 0) return Math.round(amounts[lastYear] * 1.1);
   }
-  const recent = amounts.slice(-6).sort((a, b) => a - b);
-  return recent[Math.ceil(0.75 * (recent.length - 1))];
+  return careful(amounts.slice(-6));
+}
+
+function careful(xs: number[]): number {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.ceil(0.75 * (s.length - 1))];
 }
 
 export function removeOwnTransfers(txns: MoneyTransaction[]): MoneyTransaction[] {
@@ -87,9 +91,16 @@ export function removeOwnTransfers(txns: MoneyTransaction[]): MoneyTransaction[]
   return txns.filter((t) => !gone.has(t));
 }
 
-export function findBills(transactions: MoneyTransaction[], asOf: string): RecurringBill[] {
+export interface Found {
+  bills: RecurringBill[];
+  /** cards and pay-later apps paid off in several goes, with no fixed day */
+  irregular: RecurringBill[];
+}
+
+export function findBills(transactions: MoneyTransaction[], asOf: string): Found {
   const debits = removeOwnTransfers(transactions).filter((t) => t.direction === 'debit' && !isCash(t.narration));
-  const bills: RecurringBill[] = [];
+  let bills: RecurringBill[] = [];
+  const leftovers: Group[] = [];
   for (const group of groupByPayee(debits)) {
     const txns = [...group.txns].sort((a, b) => a.date.localeCompare(b.date));
     const whole = asBill(txns, group.words, asOf, false);
@@ -108,15 +119,107 @@ export function findBills(transactions: MoneyTransaction[], asOf: string): Recur
     }
     if (rest.length < txns.length) {
       const other = asBill(rest, group.words, asOf, false);
-      if (other) bills.push(other);
+      if (other) { bills.push(other); continue; }
     }
+    if (rest.length) leftovers.push({ words: group.words, txns: rest });
   }
+
+  bills = bills.map((b) => newPayee(b, [...leftovers, ...bills.map((o) => ({ words: [], txns: o.payments, bill: o }))], asOf) ?? b);
+  // A bill that moved to a payee already found in its own right is that same bill.
+  bills = bills.filter((b, i) => !bills.some((o, j) => j !== i && o.payments.length > b.payments.length && o.payments.includes(b.payments[b.payments.length - 1])));
+
+  const irregular = leftovers.map((g) => irregularCard(g, asOf)).filter((b) => b !== null);
   const seen = new Map<string, number>();
-  return bills.map((b) => {
-    const n = (seen.get(b.id) ?? 0) + 1;
-    seen.set(b.id, n);
-    return n === 1 ? b : { ...b, id: `${b.id}-${n}` };
-  });
+  return {
+    bills: bills.map((b) => {
+      const n = (seen.get(b.id) ?? 0) + 1;
+      seen.set(b.id, n);
+      return n === 1 ? b : { ...b, id: `${b.id}-${n}` };
+    }),
+    irregular,
+  };
+}
+
+interface Group { words: string[]; txns: MoneyTransaction[]; bill?: RecurringBill }
+
+/** Bills owed to a person or small firm, who can change. A Netflix payment can't move to someone else. */
+const CAN_CHANGE_HANDS = new Set(['rent', 'maintenance', 'fees', 'other']);
+
+/**
+ * A landlord changes UPI accounts, or the person moves flat: one payee stops, and another is paid
+ * about the same amount around the day the old one was due. One such payment is enough to expect
+ * the next, because leaving out the rent is the costliest mistake this figure can make.
+ */
+function newPayee(old: RecurringBill, others: Group[], asOf: string): RecurringBill | null {
+  if (!CAN_CHANGE_HANDS.has(old.kind) || old.estimated || old.timesPaid < 3 || old.amount < 1000) return null;
+  if (old.every.unit !== 'months' || old.every.count !== 1) return null;
+  const last = toDay(old.lastPaid);
+  const due = occurrenceAfter(last, old.every, old.dayOfMonth, 1);
+  if (due - 8 > toDay(asOf)) return null;
+  for (const g of others) {
+    if (g.bill === old || g.txns.length > 2) continue;
+    const first = g.txns[0];
+    if (toDay(first.date) <= last || Math.abs(toDay(first.date) - due) > 8) continue;
+    const text = g.txns[g.txns.length - 1].narration;
+    const bothRent = old.kind === 'rent' && billKind(text) === 'rent';
+    if (Math.abs(first.amount - old.amount) > old.amount * (bothRent ? 0.4 : 0.02)) continue;
+    const latest = g.txns[g.txns.length - 1];
+    const words = g.bill ? g.bill.payeeText.split(' ') : g.words;
+    return {
+      ...old,
+      id: g.bill?.id ?? [...g.words.slice(0, 3), '1m'].join('-').toLowerCase(),
+      name: g.bill?.name ?? displayName(g.words, text),
+      amount: latest.amount,
+      lastPaid: latest.date,
+      timesPaid: g.txns.length,
+      tookOverFrom: old.name,
+      confidence: g.txns.length > 1 ? 'medium' : 'low',
+      payeeText: `${words.join(' ')} ${text}`,
+      payments: [...old.payments, ...g.txns],
+    };
+  }
+  return null;
+}
+
+function irregularCard(g: Group, asOf: string): RecurringBill | null {
+  const text = g.txns[g.txns.length - 1].narration;
+  const months = new Set(g.txns.map((t) => t.date.slice(0, 7))).size;
+  if (!isCredit(`${g.words.join(' ')} ${text}`) || g.txns.length < 4 || months < 3) return null;
+  const lastPaid = g.txns[g.txns.length - 1].date;
+  if (toDay(asOf) - toDay(lastPaid) > 60) return null;
+  return {
+    id: [...g.words.slice(0, 3), 'card'].join('-').toLowerCase(),
+    name: displayName(g.words, text),
+    kind: 'card',
+    amount: 0,
+    estimated: true,
+    every: { unit: 'months', count: 1 },
+    lastPaid,
+    timesPaid: g.txns.length,
+    confidence: 'medium',
+    dayOfMonth: null,
+    payeeText: `${g.words.join(' ')} ${text}`,
+    payments: g.txns,
+  };
+}
+
+/** What has usually still been paid between this point and payday, looking at the same stretch of earlier months. */
+export function stillToCome(bill: RecurringBill, asOf: string, until: string, historyStart: string): { amount: number; date: string } | null {
+  const now = toDay(asOf);
+  const end = toDay(until);
+  const back = (day: number, k: number) => dayInMonth(monthIndex(day) - k, new Date(day * 86_400_000).getUTCDate());
+  const totals: number[] = [];
+  const firsts: number[] = [];
+  for (let k = 1; k <= 6; k++) {
+    const from = back(now, k);
+    if (from < toDay(historyStart)) break;
+    const paid = bill.payments.filter((t) => toDay(t.date) >= from && toDay(t.date) <= from + (end - now));
+    totals.push(paid.reduce((s, t) => s + t.amount, 0));
+    if (paid.length) firsts.push(toDay(paid[0].date) - from);
+  }
+  if (totals.length < 2) return null;
+  const amount = careful(totals);
+  return amount > 0 ? { amount, date: toIso(Math.min(end, now + Math.round(median(firsts)))) } : null;
 }
 
 function asBill(txns: MoneyTransaction[], words: string[], asOf: string, partOfGroup: boolean): RecurringBill | null {
@@ -138,7 +241,8 @@ function asBill(txns: MoneyTransaction[], words: string[], asOf: string, partOfG
     } else if (n >= 3 && isSteady && fit.worstOff <= 8) confidence = n >= 4 ? 'high' : 'medium';
     else if (n >= 3 && looksLikeBill && fit.typicalOff <= 4) confidence = n >= 4 ? 'high' : 'medium';
     else if (n >= 4 && fit.typicalOff <= 2 && fit.worstOff <= 4) confidence = 'medium';
-    else if (n === 2 && isSteady && looksLikeBill) confidence = 'low';
+    // Two equal payments a month apart: enough for a known biller, or for anything rent-sized.
+    else if (n === 2 && isSteady && (looksLikeBill || (fit.every.count === 1 && amounts[1] >= 3000))) confidence = 'low';
   } else if (n === 1 && (kind === 'insurance' || kind === 'fees') && toDay(asOf) - lastDay >= 300) {
     // A yearly premium has only been seen once in a year of statements.
     fit = { every: { unit: 'months', count: 12 }, dom: Number(txns[0].date.slice(8)), typicalOff: 0, worstOff: 0 };
@@ -181,7 +285,15 @@ export function dueDates(bill: RecurringBill, asOf: string, until: string): { da
   return out;
 }
 
-export interface Payday { next: string; last: string; late: boolean }
+export interface Payday {
+  next: string;
+  last: string;
+  late: boolean;
+  /** the date moves around by several days from month to month */
+  varies: boolean;
+  /** the last day it would normally arrive, once the usual day has passed */
+  latest: string;
+}
 
 /** Regular income big enough to be a salary, and when it should land next. */
 export function findPayday(transactions: MoneyTransaction[], asOf: string): Payday | null {
@@ -193,7 +305,7 @@ export function findPayday(transactions: MoneyTransaction[], asOf: string): Payd
     const days = txns.map((t) => toDay(t.date));
     const amounts = txns.map((t) => t.amount);
     const fit = fitSchedule(days);
-    if (txns.length < 2 || !fit || fit.every.unit !== 'months' || fit.every.count !== 1 || fit.worstOff > 7) continue;
+    if (txns.length < 2 || !fit || fit.every.unit !== 'months' || fit.every.count !== 1 || fit.worstOff > 9) continue;
     if (median(amounts) < 5000 || amounts.some((a) => a < median(amounts) * 0.5)) continue;
     const last = days[days.length - 1];
     if (now - last > 45) continue;
@@ -201,10 +313,17 @@ export function findPayday(transactions: MoneyTransaction[], asOf: string): Payd
     // Many employers pay on the last working day, which isn't a fixed date.
     const lastWorking = days.every((d) => d === lastWorkingDay(monthIndex(d)));
     let next = lastWorking ? lastWorkingDay(monthIndex(last) + 1) : occurrenceAfter(last, fit.every, fit.dom, 1);
-    const late = next < now;
-    if (late) next = now;
+    const dom = fit.dom!;
+    const lateness = lastWorking ? 0 : Math.max(0, ...days.slice(-6).map((d) => belongsTo(d, dom).off));
+    const spread = lateness >= 3 ? lateness : 0;
+    const latest = next + spread;
+    const late = latest < now;
+    // Bills just after the usual day only count once that day has gone by without a salary:
+    // counting them all month would hold back next month's rent for everyone paid early.
+    const waiting = next < now;
+    if (waiting) next = now;
     const total = median(amounts);
-    if (!best || total > best.total) best = { total, payday: { next: toIso(next), last: toIso(last), late } };
+    if (!best || total > best.total) best = { total, payday: { next: toIso(next), last: toIso(last), late, varies: spread > 0, latest: toIso(waiting ? latest : next) } };
   }
   return best?.payday ?? null;
 }

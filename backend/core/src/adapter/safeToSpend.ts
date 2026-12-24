@@ -43,9 +43,18 @@ export async function removeSpendingRule(userId: string, ruleId: string): Promis
   return gone.length > 0;
 }
 
-export async function addBill(userId: string, bill: { name: string; amount: number; dueDate: string }) {
-  const [row] = await db.insert(billCorrections)
-    .values({ userId, kind: 'add', name: bill.name, amount: bill.amount.toFixed(2), dueDate: bill.dueDate }).returning();
+/** A one-off, or with billId, the real amount for a bill Switch has only estimated. */
+export async function addBill(userId: string, bill: { name: string; amount: number; dueDate: string; billId?: string }) {
+  const row = await db.transaction(async (tx) => {
+    // One entered amount per bill: a new one takes the old one's place.
+    if (bill.billId) {
+      await tx.delete(billCorrections)
+        .where(and(eq(billCorrections.userId, userId), eq(billCorrections.kind, 'add'), eq(billCorrections.billId, bill.billId)));
+    }
+    const [added] = await tx.insert(billCorrections)
+      .values({ userId, kind: 'add', name: bill.name, amount: bill.amount.toFixed(2), dueDate: bill.dueDate, billId: bill.billId ?? null }).returning();
+    return added;
+  });
   return { id: row.id, ...bill };
 }
 
@@ -78,7 +87,7 @@ export async function safeToSpendForUser(userId: string, asOf = todayInIndia()):
   ]);
   const ignored = corrections.filter((c) => c.kind === 'ignore');
   const added = corrections.filter((c) => c.kind === 'add')
-    .map((c) => ({ id: c.id, name: c.name, amount: Number(c.amount), dueDate: c.dueDate! }));
+    .map((c) => ({ id: c.id, name: c.name, amount: Number(c.amount), dueDate: c.dueDate!, replaces: c.billId, enteredOn: todayInIndia(c.createdAt) }));
   const figure = safeToSpend({
     asOf,
     accounts: spendable.map((a) => ({ id: a.id, balance: Number(a.balance), fetchedAt: todayInIndia(a.fetchedAt) })),

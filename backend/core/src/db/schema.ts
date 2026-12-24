@@ -126,7 +126,8 @@ export const billCorrections = pgTable('bill_corrections', {
   userId: uuid('user_id').notNull().references(() => users.id),
   kind: billCorrectionKindEnum('kind').notNull(),
   name: text('name').notNull(),
-  // ignore only: the id findBills gives the bill, built from its payee and rhythm.
+  // The id findBills gives the bill, built from its payee and rhythm. Always set for ignore; on
+  // add, it means this is the real amount for that bill, in place of the estimate.
   billId: text('bill_id'),
   // add only
   amount: numeric('amount', { precision: 14, scale: 2 }),

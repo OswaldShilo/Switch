@@ -3,24 +3,27 @@ import { payeeWords } from '../../backend/core/src/safeToSpend/payee.js';
 import { buildCases } from './mock/generate.js';
 import { HARD_PEOPLE } from './mock/hard.js';
 import { HELD_BACK_PEOPLE } from './mock/heldBack.js';
+import { MESSY_CHECK_PEOPLE } from './mock/messyCheck.js';
 import { PEOPLE } from './mock/people.js';
 import { scoreCase, summarize, type CaseScore, type Summary } from './score.js';
-import { bankBalance, current, oldDetector } from './versions.js';
+import { bankBalance, cardEntered, current, oldDetector } from './versions.js';
 
 // Scores safe-to-spend on mock people. No database, network or model needed.
 //
 //   pnpm --filter @switch/tests eval:safe-to-spend              # tuning people
 //   pnpm --filter @switch/tests eval:safe-to-spend --held-back  # people it was not tuned on
 //   pnpm --filter @switch/tests eval:safe-to-spend --hard       # known-awkward people
+//   pnpm --filter @switch/tests eval:safe-to-spend --messy-check # awkward people it was not tuned on
 //   ... --baseline   also score the bank balance alone and the detector on main (needs Python)
 //   ... --misses     list every wrong figure and the bills behind it
 //   ... --json FILE  write the numbers to a file
 
 const has = (flag: string) => process.argv.includes(`--${flag}`);
-const set = has('hard') ? 'hard' : has('held-back') ? 'held-back' : 'tuning';
+const set = has('messy-check') ? 'messy-check' : has('hard') ? 'hard' : has('held-back') ? 'held-back' : 'tuning';
 const cases = {
   tuning: () => buildCases(PEOPLE, [1, 2, 3]),
   'held-back': () => buildCases(HELD_BACK_PEOPLE, [11, 12, 13]),
+  'messy-check': () => buildCases(MESSY_CHECK_PEOPLE, [31, 32, 33]),
   hard: () => buildCases(HARD_PEOPLE, [21, 22, 23]),
 }[set]();
 
@@ -35,6 +38,7 @@ if (has('baseline')) {
 }
 const now = cases.map((c) => scoreCase(c, current(c)));
 results.push(['Safe to spend', now]);
+results.push(['Card bill entered', cases.map((c) => scoreCase(c, cardEntered(c)))]);
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '-');
 const rows: [string, (s: Summary) => string][] = [

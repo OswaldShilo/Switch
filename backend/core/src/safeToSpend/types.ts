@@ -48,6 +48,8 @@ export interface RecurringBill {
   dayOfMonth: number | null;
   /** the payee's words and narration, for matching rules */
   payeeText: string;
+  /** the payee this bill used to go to, when it has changed hands */
+  tookOverFrom?: string;
   /** the payments it was found from */
   payments: MoneyTransaction[];
 }
@@ -67,7 +69,18 @@ export interface BillLine {
 
 export interface RuleLine { ruleId: string; label: string; amount: number; alreadyPaid: number }
 
-export type Caution = 'PAYDAY_UNKNOWN' | 'PAYDAY_LATE' | 'SHORT_HISTORY' | 'BALANCE_OLD' | 'BILL_OVERDUE';
+export type Caution = 'PAYDAY_UNKNOWN' | 'PAYDAY_LATE' | 'PAYDAY_VARIES' | 'SHORT_HISTORY' | 'BALANCE_OLD' | 'BILL_OVERDUE';
+
+export interface AddedBill {
+  id: string;
+  name: string;
+  amount: number;
+  dueDate: string;
+  /** billId this is the real amount for: it takes the place of Switch's estimate */
+  replaces?: string | null;
+  /** when the person entered it; payments to that bill from this day on count against it */
+  enteredOn?: string;
+}
 
 export interface SafeToSpendInput {
   /** the day being asked about, YYYY-MM-DD */
@@ -78,15 +91,15 @@ export interface SafeToSpendInput {
   /** ids of bills the person says are not bills */
   ignoredBills?: string[];
   /** bills the person added because Switch can't see them */
-  addedBills?: { id: string; name: string; amount: number; dueDate: string }[];
+  addedBills?: AddedBill[];
 }
 
 export interface SafeToSpend {
   asOf: string;
   balanceAsOf: string;
-  /** next payday, or null when income isn't regular */
+  /** usual next payday, or null when income isn't regular */
   payday: string | null;
-  /** the figure covers bills due from asOf up to this day */
+  /** the figure covers bills due from asOf up to this day; later than payday when salary is overdue */
   until: string;
   balance: number;
   bills: BillLine[];

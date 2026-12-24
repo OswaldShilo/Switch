@@ -62,6 +62,60 @@ describe('safeToSpend', () => {
     expect(r.available).toBe(23700);
   });
 
+  it('follows the rent to a new landlord after one payment', () => {
+    const old = every('05', 18000, 'UPI-SHOBHA NAIR-shobhan@ybl-RENT', 'debit', '2026-10-31');
+    const paid = (date: string, narration: string, amount = 18000) => ({ accountId: 'a', date, amount, direction: 'debit' as const, narration });
+    const asOf = { asOf: '2026-12-02', transactions: [...salary, ...old, paid('2026-11-06', 'NEFT DR-VIVEK MENON')] };
+    const r = safeToSpend(input(asOf));
+    expect(r.bills).toMatchObject([{ amount: 18000, dueDate: '2026-12-05', confidence: 'low', overdue: false }]);
+    expect(r.bills[0].name).toContain('Vivek');
+    expect(r.bills[0].why).toContain('replaced Shobha');
+    // A different amount to someone new is just a payment, unless both are labelled rent.
+    expect(safeToSpend(input({ ...asOf, transactions: [...salary, ...old, paid('2026-11-06', 'NEFT DR-VIVEK MENON', 14000)] })).bills).toEqual([]);
+    expect(safeToSpend(input({ ...asOf, transactions: [...salary, ...old, paid('2026-11-06', 'UPI-VIVEK MENON-RENT', 20000)] })).bills).toMatchObject([{ amount: 20000 }]);
+  });
+
+  it('does not think a cancelled subscription moved to a friend', () => {
+    const gym = every('12', 1499, 'VSI/CULTFIT/', 'debit', '2026-10-31');
+    const friend = { accountId: 'a', date: '2026-11-13', amount: 1499, direction: 'debit' as const, narration: 'UPI-NIKHIL BOSE-CRICKET' };
+    expect(safeToSpend(input({ transactions: [...salary, ...gym, friend] })).bills).toEqual([]);
+  });
+
+  describe('a card paid in several goes', () => {
+    const card = [
+      ['07-03', 4100], ['07-19', 3900], ['08-09', 2500], ['08-14', 5200], ['08-27', 1300], ['09-06', 6000], ['09-21', 4400],
+      ['10-02', 2200], ['10-13', 3100], ['10-29', 1700], ['11-08', 5600], ['11-16', 2900], ['11-22', 1200], ['12-04', 3300],
+    ].map(([d, amount]) => ({ accountId: 'a', date: `2026-${d}`, amount: Number(amount), direction: 'debit' as const, narration: 'UPI-CRED CLUB-cred.club' }));
+    const cardInput = (more: Partial<SafeToSpendInput> = {}) => input({ transactions: [...salary, ...card], ...more });
+
+    it('holds what is usually still paid from here to payday', () => {
+      // The same 22 days in earlier months came to 3900, 6500, 6600, 4800 and 4100.
+      expect(safeToSpend(cardInput()).bills).toMatchObject([{ name: 'Cred Club', kind: 'card', amount: 6500, estimated: true }]);
+    });
+
+    it('uses the real amount once entered, less what is paid after that', () => {
+      const [{ billId }] = safeToSpend(cardInput()).bills;
+      const addedBills = [{ id: 'c1', name: 'Card', amount: 7000, dueDate: '2026-12-20', replaces: billId, enteredOn: '2026-12-10' }];
+      expect(safeToSpend(cardInput({ addedBills })).bills).toMatchObject([{ billId: 'added-c1', amount: 7000, estimated: false }]);
+      const paid = { accountId: 'a', date: '2026-12-11', amount: 3000, direction: 'debit' as const, narration: 'UPI-CRED CLUB-cred.club' };
+      const later = safeToSpend(cardInput({ asOf: '2026-12-12', transactions: [...salary, ...card, paid], addedBills }));
+      expect(later.bills).toMatchObject([{ billId: 'added-c1', amount: 4000 }]);
+    });
+
+    it('is not confused by a metro card', () => {
+      const metro = card.map((t) => ({ ...t, amount: 200, narration: 'UPI-METRO CARD-TOPUP' }));
+      expect(safeToSpend(input({ transactions: [...salary, ...metro] })).bills.filter((b) => b.kind === 'card' && b.estimated)).toEqual([]);
+    });
+  });
+
+  it('waits past the usual day when salary moves around, and says so', () => {
+    const pay = ['07-02', '08-08', '09-03', '10-09', '11-04'].map((d) => ({ accountId: 'a', date: `2026-${d}`, amount: 30000, direction: 'credit' as const, narration: 'NEFT CR-SUNRISE TEXTILES' }));
+    const r = safeToSpend(input({ asOf: '2026-12-06', transactions: pay }));
+    expect(r.cautions).toContain('PAYDAY_VARIES');
+    expect(r.cautions).not.toContain('PAYDAY_LATE');
+    expect(r.until > r.asOf).toBe(true);
+  });
+
   it('says when it cannot tell the payday, and when the balance is old', () => {
     const r = safeToSpend(input({ transactions: emi, accounts: [{ ...accounts[0], fetchedAt: '2026-12-05' }] }));
     expect(r.payday).toBeNull();
