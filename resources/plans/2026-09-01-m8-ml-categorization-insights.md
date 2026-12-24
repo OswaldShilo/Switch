@@ -4,7 +4,7 @@
 
 **Goal:** Improve transaction categorization accuracy against real (messy) bank narration text, add genuine recurring-payment/subscription detection (there is currently none — mock data just hardcodes fixed templates), and add deterministic spending-anomaly insights with an LLM narrative layer on top. Feeds the Overview, Spending, and Subscriptions pages with real signal instead of the current mock-only story.
 
-**Architecture:** `apps/server/src/categorize/rules.ts` does regex/keyword matching against `merchant + narration`; `llmFallback.ts` calls OpenRouter (`anthropic/claude-haiku-4.5` via the `openai` SDK, same client pattern as `chatService.ts`) for anything rules miss; `taxonomy.ts` defines 12 fixed categories; `transactions.category`/`confidence`/`categorizedBy` on the schema already support a `'rule' | 'llm' | 'user'` provenance split. Real bank narration (see `test/adapter/fixtures/finvu-fi-data-sample.xml`) looks like `"DEP TFR   NEFT*UTIB0001506*AXNPN40445376118*PHONEPE PRI"` and `"WDL TFR   UPI/DR/441315150517/Bharti A/YESB/AIRTELPRED/"` — structured-but-noisy strings, nothing like mock data's clean `"SWIGGY ORDER"` templates. Any improvement has to handle that structure explicitly.
+**Architecture:** `apps/server/src/categorize/rules.ts` does regex/keyword matching against `merchant + narration`; `llmFallback.ts` calls OpenRouter (`anthropic/claude-haiku-4.5` via the `openai` SDK, same client pattern as `chatService.ts`) for anything rules miss; `taxonomy.ts` defines 12 fixed categories; `transactions.category`/`confidence`/`categorizedBy` on the schema already support a `'rule' | 'llm' | 'user'` provenance split. Real bank narration (see `test/adapter/fixtures/finvu-fi-data-sample.xml`) looks like `"DEP TFR   NEFT*UTIB0001506*AXNPN40000000001*PHONEPE PRI"` and `"WDL TFR   UPI/DR/400000000001/Bharti A/YESB/AIRTELPRED/"` — structured-but-noisy strings, nothing like mock data's clean `"SWIGGY ORDER"` templates. Any improvement has to handle that structure explicitly.
 
 **Tech Stack:** No new runtime deps required for the core work — plain TypeScript regex parsing, OpenRouter embeddings endpoint (via the already-installed `openai` SDK) for the similarity-cache stretch goal, existing Drizzle/Postgres for storage.
 
@@ -21,7 +21,7 @@
 
 ### Task 1: Narration normalization/extraction preprocessing
 
-**Why:** Real UPI/NEFT/IMPS narration syntax buries the actual counterparty in noise (`UPI/DR/441315150517/Bharti A/YESB/AIRTELPRED/` — the merchant signal is `AIRTELPRED`, surrounded by a transaction reference, a person/entity name field, and a bank code). Extracting this first should raise the rule-engine's match rate significantly before any LLM call is needed, since `rules.ts` currently matches against the raw noisy string.
+**Why:** Real UPI/NEFT/IMPS narration syntax buries the actual counterparty in noise (`UPI/DR/400000000001/Bharti A/YESB/AIRTELPRED/` — the merchant signal is `AIRTELPRED`, surrounded by a transaction reference, a person/entity name field, and a bank code). Extracting this first should raise the rule-engine's match rate significantly before any LLM call is needed, since `rules.ts` currently matches against the raw noisy string.
 
 **Files:**
 - Create: `apps/server/src/categorize/narrationNormalizer.ts`
