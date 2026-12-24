@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { PixelDot } from '@/components/PixelDot';
 import { triggerAllPipelines } from '@/lib/analysisClient';
 
 export function RunAnalysisButton({ accountIds, accessToken }: { accountIds: string[]; accessToken: string }) {
@@ -32,15 +31,13 @@ export function RunAnalysisButton({ accountIds, accessToken }: { accountIds: str
       <Button
         onClick={handleRun}
         disabled={running}
-        size="sm"
+        size="lg"
         variant="outline"
-        className="border-brand/30 bg-brand-subtle text-brand-dark hover:bg-brand-mint hover:text-brand-dark transition-all shadow-sm"
       >
-        <PixelDot className={running ? 'bg-brand animate-pulse mr-1.5' : 'bg-brand-dark mr-1.5'} />
         {running ? 'Working…' : 'Update insights'}
       </Button>
       {statusText && (
-        <span className="text-xs font-medium text-muted-foreground animate-fade-in">
+        <span className="text-[15px] font-medium text-muted-foreground">
           {statusText}
         </span>
       )}

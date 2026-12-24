@@ -33,7 +33,7 @@ export function RuleForm({ accessToken, onSaved }: { accessToken: string; onSave
   }
 
   return (
-    <form onSubmit={save} className="space-y-3">
+    <form onSubmit={save} className="space-y-4">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of rule">
         {([['keep', 'Always keep'], ['set_aside', 'Set aside each month']] as const).map(([value, text]) => (
           <Button key={value} type="button" size="sm" variant={kind === value ? 'secondary' : 'outline'} aria-pressed={kind === value} onClick={() => setKind(value)}>
@@ -59,7 +59,7 @@ export function RuleForm({ accessToken, onSaved }: { accessToken: string; onSave
       <Button type="submit" size="lg" disabled={busy || !isAmount(amount)}>
         {busy ? 'Saving…' : 'Save rule'}
       </Button>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
     </form>
   );
 }

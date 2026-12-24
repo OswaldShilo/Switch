@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getSessionEmail } from '@/lib/dashboardData';
 import { DashboardNav } from '@/components/DashboardNav';
+import { INNER } from '@/components/Section';
 
 const NAV_LINKS = [
   { href: '/dashboard', label: 'Home' },
@@ -17,20 +18,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const email = await getSessionEmail();
 
   return (
-    <div className="min-h-screen bg-city-canvas">
-      <header className="w-full sticky top-0 z-40 bg-city-canvas/90 backdrop-blur-md border-b border-city-border">
-        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-y-2 px-4 sm:px-8 py-3">
-          <Link href="/dashboard" className="flex items-center gap-2 shrink-0">
-            <div className="w-6 h-6 bg-city-dark rounded flex items-center justify-center shadow-pixel-sm">
-              <span className="text-brand text-xs font-bold">S</span>
-            </div>
-            <span className="font-bold tracking-tight text-lg text-foreground">Switch</span>
+    <div className="flex min-h-screen flex-col bg-background text-[17px] leading-normal text-foreground">
+      <header className="sticky top-0 z-40 w-full bg-background">
+        <div className={`${INNER} flex flex-wrap items-center justify-between gap-y-1 py-4`}>
+          <Link href="/dashboard" className="shrink-0 text-2xl font-extrabold tracking-tight outline-offset-3 hover:text-primary focus-visible:outline-3">
+            Switch
           </Link>
           <DashboardNav links={NAV_LINKS} />
-          {email && <span className="text-sm text-muted-foreground truncate max-w-[160px] sm:max-w-none">{email}</span>}
+          {email && <span className="max-w-[180px] truncate text-[15px] text-muted-foreground sm:max-w-none">{email}</span>}
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 sm:px-8 py-8">{children}</main>
+      <main className="flex flex-1 flex-col">{children}</main>
     </div>
   );
 }

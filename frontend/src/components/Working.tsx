@@ -4,13 +4,13 @@ import type { BillLine, SafeToSpend } from '@/lib/safeToSpend';
 
 function Line({ label, note, amount, minus, action }: { label: ReactNode; note?: ReactNode; amount: number; minus?: boolean; action?: ReactNode }) {
   return (
-    <li className="flex items-start justify-between gap-4 py-2.5">
+    <li className="flex items-start justify-between gap-4 py-3.5">
       <div className="min-w-0">
-        <p className="break-words">{label}</p>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
+        <p className="break-words font-semibold">{label}</p>
+        {note && <p className="text-[15px] text-muted-foreground">{note}</p>}
         {action}
       </div>
-      <span className="shrink-0 tabular-nums">{minus ? `− ${inr(amount)}` : inr(amount)}</span>
+      <span className="shrink-0 font-semibold">{minus ? `− ${inr(amount)}` : inr(amount)}</span>
     </li>
   );
 }
@@ -31,7 +31,7 @@ export function Working({
   ruleAction?: (rule: SafeToSpend['rules'][number]) => ReactNode;
 }) {
   return (
-    <div className="text-sm">
+    <div>
       <ul className="divide-y divide-border">
         {s.accounts.map((a) => (
           <Line key={`${a.bank}${a.maskedNumber}`} label={`${a.bank} balance`} note={`${a.maskedNumber} · as of ${timeLabel(a.fetchedAt)}`} amount={a.balance} />
@@ -63,9 +63,9 @@ export function Working({
           />
         ))}
       </ul>
-      <div className="flex justify-between border-t-2 border-city-dark pt-2.5 font-semibold">
+      <div className="flex justify-between items-baseline border-t-2 border-foreground pt-3.5 text-2xl font-extrabold tracking-tight">
         <span>{s.shortBy > 0 ? 'Short by' : 'Safe to spend'}</span>
-        <span className="tabular-nums">{inr(s.shortBy > 0 ? s.shortBy : s.safeToSpend)}</span>
+        <span className="">{inr(s.shortBy > 0 ? s.shortBy : s.safeToSpend)}</span>
       </div>
     </div>
   );

@@ -62,13 +62,13 @@ function Evidence({ message }: { message: ChatMessage }) {
     <>
       {check && 'answer' in check && <AffordAnswer check={check} />}
       {check && (
-        <details className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
-          <summary className="cursor-pointer">The working, {horizon(check.working)}</summary>
+        <details className="on-white rounded-2xl px-4 py-3">
+          <summary className="cursor-pointer font-semibold">The working, {horizon(check.working)}</summary>
           <Working figure={check.working} />
         </details>
       )}
       {(sources.length > 0 || changes.length > 0) && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[15px] text-muted-foreground">
           {[sources.length > 0 && `From: ${sources.join(', ')}`, ...changes].filter(Boolean).join(' · ')}
         </p>
       )}
@@ -127,21 +127,21 @@ export function ChatPanel({ accessToken }: { accessToken: string }) {
 
   return (
     <div className="space-y-4">
-      <label className="flex w-fit items-center gap-2 text-sm text-muted-foreground select-none">
+      <label className="flex w-fit items-center gap-2 text-base text-muted-foreground select-none">
         <input
           type="checkbox"
           checked={memoryEnabled}
           onChange={(e) => setMemoryEnabled(e.target.checked)}
-          className="size-4"
+          className="size-4.5 accent-landing-sun"
         />
         Memory {memoryEnabled ? 'on' : 'off'}
       </label>
 
       <div ref={list} className="flex max-h-[60vh] min-h-24 flex-col gap-3 overflow-y-auto">
         {messages.length === 0 ? (
-          <div className="flex flex-col items-start gap-2">
+          <div className="flex flex-col items-start gap-2.5">
             {STARTERS.map((q) => (
-              <Button key={q} variant="outline" size="lg" className="h-auto min-h-9 whitespace-normal text-left" disabled={sending} onClick={() => send(q)}>
+              <Button key={q} variant="outline" size="lg" className="h-auto min-h-12 py-2 whitespace-normal text-left" disabled={sending} onClick={() => send(q)}>
                 {q}
               </Button>
             ))}
@@ -151,14 +151,14 @@ export function ChatPanel({ accessToken }: { accessToken: string }) {
             m.role === 'user' ? (
               <div
                 key={i}
-                className="ml-auto max-w-[80%] rounded-lg bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground"
+                className="ml-auto max-w-[80%] rounded-2xl bg-primary px-4 py-3 whitespace-pre-wrap text-primary-foreground"
               >
                 {m.content}
               </div>
             ) : (
               <div key={i} className="mr-auto w-full max-w-[90%] space-y-2 sm:max-w-[80%]">
                 {m.content && (
-                  <div className="w-fit max-w-full rounded-lg bg-muted px-3 py-2 text-sm">
+                  <div className="w-fit max-w-full on-white rounded-2xl px-4 py-3">
                     <ReactMarkdown components={MARKDOWN_COMPONENTS}>{m.content}</ReactMarkdown>
                   </div>
                 )}
@@ -169,8 +169,8 @@ export function ChatPanel({ accessToken }: { accessToken: string }) {
         )}
       </div>
 
-      {sending && <p role="status" className="animate-pulse text-sm text-muted-foreground">Checking your figures…</p>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {sending && <p role="status" className="animate-pulse text-muted-foreground">Checking your figures…</p>}
+      {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
 
       <div className="flex gap-2">
         <input
@@ -186,9 +186,9 @@ export function ChatPanel({ accessToken }: { accessToken: string }) {
           aria-label="Your question"
           placeholder="Ask Switch a question…"
           disabled={sending}
-          className="h-9 flex-1 rounded-lg border border-border bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+          className="h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-input bg-field px-5 text-base text-landing-forest outline-none placeholder:text-landing-bills focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
         />
-        <Button onClick={() => send(input)} disabled={sending || input.trim().length === 0}>
+        <Button size="lg" onClick={() => send(input)} disabled={sending || input.trim().length === 0}>
           {sending ? 'Sending…' : 'Send'}
         </Button>
       </div>

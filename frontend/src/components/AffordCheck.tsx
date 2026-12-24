@@ -5,14 +5,10 @@ import { Button } from '@/components/ui/button';
 import { apiGet } from '@/lib/apiClient';
 import type { Affordability } from '@/lib/safeToSpend';
 import { AmountField, isAmount, readAmount } from './AmountField';
-import { AffordAnswer } from './AffordAnswer';
 
 /** "Can I afford this?" without the chat. It asks the calculation directly, so it needs no AI model. */
-export function AffordCheck({ accessToken, available }: { accessToken: string; available: number }) {
+export function AffordCheck({ accessToken, onAnswer }: { accessToken: string; onAnswer: (answer: Affordability | null) => void }) {
   const [price, setPrice] = useState('');
-  // `against` is the page's figure when the question was asked. Once a changed bill or rule moves
-  // it, the answer is out of date and is hidden.
-  const [check, setCheck] = useState<{ answer: Affordability; against: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,10 +17,9 @@ export function AffordCheck({ accessToken, available }: { accessToken: string; a
     setBusy(true);
     setError(null);
     try {
-      const answer = await apiGet<Affordability>(`/api/safe-to-spend?price=${readAmount(price)}`, accessToken);
-      setCheck({ answer, against: available });
+      onAnswer(await apiGet<Affordability>(`/api/safe-to-spend?price=${readAmount(price)}`, accessToken));
     } catch {
-      setCheck(null);
+      onAnswer(null);
       setError('Couldn’t check that. Please try again.');
     } finally {
       setBusy(false);
@@ -33,21 +28,20 @@ export function AffordCheck({ accessToken, available }: { accessToken: string; a
 
   return (
     <div className="space-y-3">
-      <form onSubmit={ask} className="flex items-end gap-2">
+      <form onSubmit={ask} className="flex items-end gap-2.5">
         <AmountField
           className="flex-1"
           label="Price (₹)"
           value={price}
           onAmount={(typed) => {
             setPrice(typed);
-            setCheck(null);
+            onAnswer(null);
           }}
           placeholder="4,000"
         />
         <Button type="submit" size="lg" disabled={busy || !isAmount(price)}>{busy ? 'Checking…' : 'Check'}</Button>
       </form>
-      {check?.against === available && <AffordAnswer check={check.answer} />}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
     </div>
   );
 }

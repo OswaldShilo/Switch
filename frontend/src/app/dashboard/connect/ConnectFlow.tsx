@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { BankDto, ConsentDto } from '@switch/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
 import { apiSend } from '@/lib/apiClient';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -140,8 +141,8 @@ export function ConnectFlow({
                   disabled={isConnected || step !== 'select'}
                   aria-pressed={fipId === bank.fipId}
                   onClick={() => setFipId(bank.fipId)}
-                  className={`flex items-center justify-between rounded-md border px-4 py-3 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                    fipId === bank.fipId ? 'border-primary bg-primary/5' : 'border-input'
+                  className={`flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border-[1.5px] px-4 py-3 text-left font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                    fipId === bank.fipId ? 'border-foreground bg-primary' : 'border-input bg-field hover:border-foreground'
                   }`}
                 >
                   <span>{bank.name}</span>
@@ -152,19 +153,16 @@ export function ConnectFlow({
           </div>
 
           {step === 'select' && fipId && (
-            <div className="space-y-3 border-t pt-4">
-              <label className="block text-sm">
-                Mobile number registered with {banks.find((b) => b.fipId === fipId)?.name}
-                <input
+            <div className="space-y-3 border-t pt-5">
+              <Field
+                label={`Mobile number registered with ${banks.find((b) => b.fipId === fipId)?.name}`}
                   type="tel"
                   autoComplete="tel"
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value)}
                   placeholder="9999999999"
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                />
-              </label>
-              <p className="text-xs text-muted-foreground">10 digits. For the demo banks, any number works.</p>
+              />
+              <p className="text-[15px] text-muted-foreground">10 digits. For the demo banks, any number works.</p>
               <Button onClick={handleConnect} size="lg" disabled={!validMobile}>
                 Connect
               </Button>
@@ -172,7 +170,7 @@ export function ConnectFlow({
           )}
 
           {step === 'pending' && consent && isDemoApproval(consent.approvalUrl) && (
-            <div className="space-y-3 border-t pt-4 text-sm">
+            <div className="space-y-3 border-t pt-5">
               <p className="font-medium">Demo approval</p>
               <p className="text-muted-foreground">
                 With a real bank you’d approve this in your Account Aggregator app. Here the bank and its data are made up. Switch is asking to read one year of transactions and the balance.
@@ -185,14 +183,14 @@ export function ConnectFlow({
           )}
 
           {step === 'pending' && consent && !isDemoApproval(consent.approvalUrl) && (
-            <div className="space-y-3 border-t pt-4">
-              <p className="text-sm text-muted-foreground">
+            <div className="space-y-3 border-t pt-5">
+              <p className="text-muted-foreground">
                 Approve the consent request to continue:{' '}
                 <a
                   href={consent.approvalUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-primary underline"
+                  className="font-medium text-foreground underline"
                 >
                   Open approval link
                 </a>
@@ -201,16 +199,16 @@ export function ConnectFlow({
             </div>
           )}
 
-          {step === 'fetching' && <p className="text-sm text-muted-foreground">Getting your transactions. This can take a minute with some banks…</p>}
+          {step === 'fetching' && <p className="text-muted-foreground">Getting your transactions. This can take a minute with some banks…</p>}
 
           {step === 'waiting' && consent && (
-            <div className="space-y-3 border-t pt-4">
-              <p className="text-sm text-muted-foreground">Your bank is still preparing the data.</p>
+            <div className="space-y-3 border-t pt-5">
+              <p className="text-muted-foreground">Your bank is still preparing the data.</p>
               <Button size="lg" onClick={() => waitForData(consent.consentId)}>Check again</Button>
             </div>
           )}
 
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && <p role="alert" className="font-medium text-destructive">{error}</p>}
           {step === 'error' && <Button size="lg" variant="outline" onClick={reset}>Start again</Button>}
         </CardContent>
       </Card>
