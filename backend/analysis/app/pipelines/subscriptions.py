@@ -22,10 +22,18 @@ EXCLUDED_CATEGORIES = {
     "Cash Withdrawal",
     "Transfers",
     "Food Delivery",
+    "Eating Out",
     "Groceries",
     "Transport",
     "Shopping",
+    "Travel",
+    "Health",
+    "Education",
     "Rent",
+    "Loans",
+    "Card Bills",
+    "Insurance",
+    "Investments",
     "Income",
 }
 

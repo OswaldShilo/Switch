@@ -1,11 +1,16 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
+from pydantic import AliasChoices, Field
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     DATABASE_URL: str = "postgresql://switch:switch_dev_password@localhost:5433/switch_dev"
-    OPENROUTER_API_KEY: Optional[str] = None
+    # backend/core calls the same key OPEN_ROUTER_API_KEY, so either name works.
+    OPENROUTER_API_KEY: Optional[str] = Field(None, validation_alias=AliasChoices("OPENROUTER_API_KEY", "OPEN_ROUTER_API_KEY"))
+    # Off unless asked for, because it sends bank narrations to a third party.
+    ANALYSIS_USE_LLM: bool = False
     PORT: int = 8000
     HOST: str = "0.0.0.0"
     # Shared secret that only backend/core sends (see backend/core/src/rest/analysis.ts).

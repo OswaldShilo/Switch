@@ -1,158 +1,154 @@
-import re
 import json
-import uuid
 import logging
-from datetime import datetime, timezone
-from typing import Optional, List, Dict, Any
+import re
+import uuid
+from typing import Any, Dict, List, Optional
 
 import httpx
-from sqlalchemy.orm import Session
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
 
-from app.models.source import Transaction, CategoryRule, Account
-from app.models.outputs import CategoryPrediction
 from app.config import settings
+from app.ml.model import SURE_ENOUGH, category_model, features
+from app.ml.rules import CATEGORIES, Rules
+from app.models.outputs import CategoryPrediction
+from app.models.source import Account, CategoryRule, Transaction
+from app.pipelines.common import account_ids, lock_account
 
 logger = logging.getLogger(__name__)
 
-CATEGORIES = [
-    "Food Delivery",
-    "Groceries",
-    "Transport",
-    "Shopping",
-    "Subscriptions",
-    "Utilities",
-    "Rent",
-    "Income",
-    "Cash Withdrawal",
-    "Transfers",
-    "Entertainment",
-    "Other",
-]
 
-def categorize_transactions(
-    db: Session,
-    account_id: Optional[uuid.UUID] = None,
-    sync_to_transactions: bool = True
-) -> Dict[str, Any]:
+def categorize_transactions(db: Session, account_id: Optional[uuid.UUID] = None) -> Dict[str, Any]:
     """
-    Two-stage categorization pipeline:
-    Stage 1: Regex rules from category_rules table ordered by priority DESC.
-    Stage 2: LLM fallback for unmatched transactions via OpenRouter (if key provided).
-    Writes results to category_predictions table.
+    Gives every payment a category. The first of these to have an answer wins:
+    1. What the person said this payment was. Never overwritten.
+    2. The person's own rules, made when they corrected an earlier payment to the same payee.
+    3. Known shops and telling words (app/ml/rules.py).
+    4. The text model, when it is sure enough (app/ml/model.py).
+    5. A language model, only if ANALYSIS_USE_LLM is on. That sends narrations to OpenRouter.
+    Anything left is Other, and the Spending page asks the person about the largest of those.
     """
-    # 1. Fetch rules
-    rules = db.query(CategoryRule).order_by(CategoryRule.priority.desc()).all()
-    compiled_rules = []
-    for r in rules:
+    totals = {"total": 0, "corrected": 0, "rule_matched": 0, "model_matched": 0, "llm_matched": 0, "default_other": 0}
+    for acc_id in account_ids(db, account_id):
+        lock_account(db, acc_id)
+        for key, n in _categorize_account(db, acc_id).items():
+            totals[key] += n
+        db.commit()
+    return totals
+
+
+def _own_rules(db: Session, account_id: uuid.UUID) -> List[Any]:
+    # The rows without a user are backend/core's short default list, which app/ml/rules.py replaces.
+    rows = db.scalars(
+        select(CategoryRule)
+        .join(Account, Account.user_id == CategoryRule.user_id)
+        .where(Account.id == account_id)
+        .order_by(CategoryRule.priority.desc())
+    )
+    compiled = []
+    for r in rows:
         try:
-            compiled_rules.append((re.compile(r.pattern, re.IGNORECASE), r.category))
+            compiled.append((re.compile(r.pattern, re.IGNORECASE), r.category))
         except re.error as e:
             logger.warning("Invalid regex pattern '%s': %s", r.pattern, e)
+    return compiled
 
-    # 2. Fetch transactions
-    query = db.query(
-        Transaction.id,
-        Transaction.account_id,
-        Transaction.narration,
-        Transaction.merchant,
-        Transaction.direction
-    )
-    if account_id is not None:
-        query = query.filter(Transaction.account_id == account_id)
 
-    txns = query.all()
-    if not txns:
-        return {"total": 0, "rule_matched": 0, "llm_matched": 0, "unmatched": 0}
+def _categorize_account(db: Session, account_id: uuid.UUID) -> Dict[str, int]:
+    txns = db.execute(
+        select(Transaction.id, Transaction.narration, Transaction.merchant, Transaction.direction, Transaction.categorized_by).where(
+            Transaction.account_id == account_id
+        )
+    ).all()
+    own, rules = _own_rules(db, account_id), Rules()
+    predictions: Dict[uuid.UUID, Dict[str, Any]] = {}
+    corrected, unknown = 0, []
 
-    matched_by_rule = []
-    unmatched = []
+    def predict(txn_id: uuid.UUID, category: str, confidence: float, by: str) -> None:
+        predictions[txn_id] = {"transaction_id": txn_id, "category": category, "confidence": round(confidence, 2), "predicted_by": by}
 
-    # 3. Stage 1: Match with rules
     for t in txns:
-        haystack = f"{t.merchant or ''} {t.narration}".strip()
-        matched_cat = None
-
-        for pattern_re, cat in compiled_rules:
-            if pattern_re.search(haystack):
-                matched_cat = cat
-                break
-
-        # If direction is credit and narration mentions salary, default to Income if not matched
-        if not matched_cat and t.direction == "credit" and "salary" in haystack.lower():
-            matched_cat = "Income"
-
-        if matched_cat:
-            matched_by_rule.append({
-                "transaction_id": t.id,
-                "category": matched_cat,
-                "confidence": 1.0,
-                "predicted_by": "rule"
-            })
+        if t.categorized_by == "user":
+            corrected += 1
+            continue
+        haystack = f"{t.merchant or ''} {t.narration}"
+        category = next((c for pattern, c in own if pattern.search(haystack)), None) or rules.match(t.narration, t.merchant, t.direction)
+        if category:
+            predict(t.id, category, 1.0, "rule")
         else:
-            unmatched.append({
-                "txnId": str(t.id),
-                "narration": t.narration,
-                "merchant": t.merchant
-            })
+            unknown.append(t)
 
-    # 4. Stage 2: LLM Fallback for unmatched
-    matched_by_llm = []
-    if unmatched and settings.OPENROUTER_API_KEY:
+    # The model has only learned what people spend on, so it isn't asked about money coming in.
+    debits = [t for t in unknown if t.direction == "debit"]
+    texts = {t.id: features(t.narration, t.merchant) for t in debits}
+    distinct = sorted({x for x in texts.values() if x})
+    guesses = dict(zip(distinct, category_model().predict(distinct))) if distinct else {}
+    for t in debits:
+        category, sure = guesses.get(texts[t.id], ("Other", 0.0))
+        if sure >= SURE_ENOUGH:
+            predict(t.id, category, sure, "model")
+
+    left = [t for t in debits if t.id not in predictions]
+    if left and settings.ANALYSIS_USE_LLM and settings.OPENROUTER_API_KEY:
         try:
-            matched_by_llm = _classify_with_llm(unmatched, settings.OPENROUTER_API_KEY)
+            asked = [{"txnId": str(t.id), "narration": t.narration, "merchant": t.merchant} for t in left]
+            ids = {t.id for t in left}
+            for p in _classify_with_llm(asked, settings.OPENROUTER_API_KEY):
+                if p["transaction_id"] not in ids:
+                    continue
+                predict(p["transaction_id"], p["category"], p["confidence"], "llm")
         except Exception as e:
             logger.error("LLM fallback failed: %s", e)
 
-    # For any still unmatched, default to 'Other' with lower confidence
-    llm_txn_ids = {m["transaction_id"] for m in matched_by_llm}
-    default_other = []
-    for u in unmatched:
-        t_id = uuid.UUID(u["txnId"])
-        if t_id not in llm_txn_ids:
-            default_other.append({
-                "transaction_id": t_id,
-                "category": "Other",
-                "confidence": 0.5,
-                "predicted_by": "default"
-            })
+    for t in unknown:
+        if t.id not in predictions:
+            predict(t.id, "Other", 0.0, "default")
 
-    all_predictions = matched_by_rule + matched_by_llm + default_other
-
-    # 5. Persist to category_predictions table
-    for p in all_predictions:
-        stmt = insert(CategoryPrediction).values(
-            transaction_id=p["transaction_id"],
-            category=p["category"],
-            confidence=p["confidence"],
-            predicted_by=p["predicted_by"],
-        )
-        stmt = stmt.on_conflict_do_update(
-            index_elements=["transaction_id"],
-            set_={
-                "category": stmt.excluded.category,
-                "confidence": stmt.excluded.confidence,
-                "predicted_by": stmt.excluded.predicted_by,
-                "predicted_at": datetime.now(timezone.utc)
-            }
-        )
-        db.execute(stmt)
-
-        if sync_to_transactions:
-            db.query(Transaction).filter(Transaction.id == p["transaction_id"]).update({
-                "category": p["category"],
-                "confidence": p["confidence"],
-                "categorized_by": "rule" if p["predicted_by"] == "rule" else "llm"
-            })
-
-    db.commit()
-
+    _save(db, account_id, list(predictions.values()))
+    by = [p["predicted_by"] for p in predictions.values()]
     return {
         "total": len(txns),
-        "rule_matched": len(matched_by_rule),
-        "llm_matched": len(matched_by_llm),
-        "default_other": len(default_other),
+        "corrected": corrected,
+        "rule_matched": by.count("rule"),
+        "model_matched": by.count("model"),
+        "llm_matched": by.count("llm"),
+        "default_other": by.count("default"),
     }
+
+
+def _save(db: Session, account_id: uuid.UUID, rows: List[Dict[str, Any]]) -> None:
+    for i in range(0, len(rows), 1000):
+        stmt = insert(CategoryPrediction).values(rows[i : i + 1000])
+        db.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["transaction_id"],
+                set_={
+                    "category": stmt.excluded.category,
+                    "confidence": stmt.excluded.confidence,
+                    "predicted_by": stmt.excluded.predicted_by,
+                    "predicted_at": text("now()"),
+                },
+            )
+        )
+    # categorized_by has no value for the text model, so its rows leave it empty; the detail is in
+    # category_predictions. Checked again here in case the person made a correction meanwhile.
+    db.execute(
+        text(
+            """
+            UPDATE transactions t
+            SET category = p.category,
+                confidence = p.confidence,
+                categorized_by = CASE WHEN p.predicted_by IN ('rule', 'llm') THEN p.predicted_by::categorized_by END
+            FROM category_predictions p
+            WHERE p.transaction_id = t.id
+              AND t.account_id = :account_id
+              AND t.categorized_by IS DISTINCT FROM 'user'
+            """
+        ),
+        {"account_id": account_id},
+    )
+
 
 def _classify_with_llm(unmatched_txns: List[Dict[str, Any]], api_key: str) -> List[Dict[str, Any]]:
     """Batch classify unmatched transactions using OpenRouter."""

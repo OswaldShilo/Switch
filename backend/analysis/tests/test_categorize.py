@@ -1,102 +1,110 @@
 import uuid
 from datetime import date
+
+import pytest
 from sqlalchemy.orm import Session
 
-from app.models.source import Transaction, CategoryRule
+from app.ml.model import category_model, features
+from app.ml.rules import CATEGORIES, Rules, load_shops
 from app.models.outputs import CategoryPrediction
+from app.models.source import CategoryRule, Transaction
+from app.pipelines import categorize
 from app.pipelines.categorize import categorize_transactions
 
-def test_rule_categorization(db: Session, test_account):
-    acc_id = test_account.id
 
-    # Add test rules
-    rule1 = CategoryRule(id=uuid.uuid4(), pattern="swiggy|zomato", category="Food Delivery", priority=10)
-    rule2 = CategoryRule(id=uuid.uuid4(), pattern="netflix|spotify", category="Subscriptions", priority=10)
-    rule3 = CategoryRule(id=uuid.uuid4(), pattern="uber|ola", category="Transport", priority=10)
-    db.add_all([rule1, rule2, rule3])
-    db.commit()
-
-    txn1 = Transaction(
-        id=uuid.uuid4(),
-        account_id=acc_id,
-        txn_date=date(2026, 1, 10),
-        amount=450.00,
-        direction="debit",
-        narration="UPI-SWIGGY-ORDER-1234",
-        merchant="swiggy"
-    )
-    txn2 = Transaction(
-        id=uuid.uuid4(),
-        account_id=acc_id,
-        txn_date=date(2026, 1, 15),
-        amount=649.00,
-        direction="debit",
-        narration="NETFLIX SUBSCRIPTION",
-        merchant="netflix"
-    )
-    txn3 = Transaction(
-        id=uuid.uuid4(),
-        account_id=acc_id,
-        txn_date=date(2026, 1, 18),
-        amount=280.00,
-        direction="debit",
-        narration="UBER TRIP BANGALORE",
-        merchant="uber"
-    )
-    db.add_all([txn1, txn2, txn3])
-    db.commit()
-
-    summary = categorize_transactions(db, account_id=acc_id)
-    assert summary["rule_matched"] >= 3
-
-    # Verify predictions
-    p1 = db.query(CategoryPrediction).filter(CategoryPrediction.transaction_id == txn1.id).first()
-    p2 = db.query(CategoryPrediction).filter(CategoryPrediction.transaction_id == txn2.id).first()
-    p3 = db.query(CategoryPrediction).filter(CategoryPrediction.transaction_id == txn3.id).first()
-
-    assert p1 is not None and p1.category == "Food Delivery" and p1.predicted_by == "rule"
-    assert p2 is not None and p2.category == "Subscriptions" and p2.predicted_by == "rule"
-    assert p3 is not None and p3.category == "Transport" and p3.predicted_by == "rule"
-
-    # Clean up test rules
-    db.query(CategoryRule).filter(CategoryRule.id.in_([rule1.id, rule2.id, rule3.id])).delete()
-    db.commit()
-
-def test_salary_credit_income(db: Session, test_account):
-    acc_id = test_account.id
-    txn = Transaction(
-        id=uuid.uuid4(),
-        account_id=acc_id,
-        txn_date=date(2026, 2, 1),
-        amount=70000.00,
-        direction="credit",
-        narration="SALARY CREDIT FEB 2026",
-        merchant=None
-    )
+def add(db: Session, account_id, narration, direction="debit", merchant=None, **extra):
+    txn = Transaction(id=uuid.uuid4(), account_id=account_id, txn_date=date(2026, 1, 10), amount=450, direction=direction, narration=narration, merchant=merchant, **extra)
     db.add(txn)
     db.commit()
+    return txn.id
 
-    categorize_transactions(db, account_id=acc_id)
 
-    pred = db.query(CategoryPrediction).filter(CategoryPrediction.transaction_id == txn.id).first()
-    assert pred is not None
-    assert pred.category == "Income"
+def result(db: Session, txn_id):
+    db.expire_all()
+    p = db.query(CategoryPrediction).filter(CategoryPrediction.transaction_id == txn_id).first()
+    return (p.category, p.predicted_by) if p else None
 
-def test_unmatched_defaults_to_other(db: Session, test_account):
-    acc_id = test_account.id
-    txn = Transaction(
-        id=uuid.uuid4(),
-        account_id=acc_id,
-        txn_date=date(2026, 2, 5),
-        amount=999.00,
-        direction="debit",
-        narration="NONEXISTENT_RANDOM_VENDOR_XYZ",
-        merchant="xyzunknown"
-    )
-    db.add(txn)
+
+@pytest.mark.parametrize(
+    "narration, category",
+    [
+        ("UPI/DR/400000000001/Swiggy/YESB/swiggy/", "Food Delivery"),
+        ("AMAZON PRIME MEMBERSHIP", "Subscriptions"),
+        ("UPI/OLA CAB", "Transport"),
+        ("ACH D- HDFC CREDILA EDUCATION LOAN", "Loans"),
+        ("BBPS/CREDIT CARD BILL", "Card Bills"),
+        ("NEFT RENT PAYMENT SUNIL KUMAR", "Rent"),
+        ("ATM WDL ATM CASH 12345 MG ROAD", "Cash Withdrawal"),
+        # "ola" and "atm" used to match inside other words.
+        ("NACH_CHOLAMANDALAM_FIN_12345678", "Loans"),
+        ("UPI/GRANOLA HOUSE", None),
+        ("UPI/TREATMENT WORLD", None),
+        # Everyday words that are also brands.
+        ("UPI/ONE MORE THING", None),
+    ],
+)
+def test_rules(narration, category):
+    assert Rules().match(narration) == category
+
+
+def test_rules_on_money_coming_in():
+    assert Rules().match("SALARY CREDIT FEB 2026", None, "credit") == "Income"
+    # A refund isn't spending at the shop.
+    assert Rules().match("UPI/CR/400000000001/AMAZON/", None, "credit") is None
+
+
+def test_every_shop_has_a_real_category():
+    assert {s.category for s in load_shops()} <= set(CATEGORIES)
+
+
+def test_model_places_shops_it_has_never_seen_and_doubts_nonsense():
+    (clinic, sure), (_, unsure) = category_model().predict([features("UPI/P2M/400000000001/JAYANAGAR SKIN CLINIC/Payment/YESB"), features("UPI/QZX WVJ")])
+    assert clinic == "Health" and sure > 0.5
+    assert unsure < 0.4
+
+
+def test_pipeline_uses_rules_then_model_then_other(db: Session, test_account):
+    acc = test_account.id
+    rule = add(db, acc, "UPI/DR/400000000001/Swiggy/YESB/swiggy/")
+    model = add(db, acc, "UPI/P2M/400000000001/JAYANAGAR DOSA CORNER/Payment/YESB")
+    other = add(db, acc, "UPI/QZX WVJ")
+    summary = categorize_transactions(db, account_id=acc)
+    assert (summary["total"], summary["rule_matched"], summary["model_matched"], summary["default_other"]) == (3, 1, 1, 1)
+    assert result(db, rule) == ("Food Delivery", "rule")
+    assert result(db, model) == ("Eating Out", "model")
+    assert result(db, other) == ("Other", "default")
+    assert db.get(Transaction, model).category == "Eating Out"
+
+
+def test_what_the_person_said_wins(db: Session, test_account):
+    acc = test_account.id
+    said = add(db, acc, "UPI/SWIGGY/FOOD", category="Entertainment", categorized_by="user")
+    later = add(db, acc, "NACH_VRN_TRADERS_12345678")
+    mine = CategoryRule(id=uuid.uuid4(), user_id=test_account.user_id, pattern=r"(?=.*(?<![A-Z])TRADERS(?![A-Z]))(?=.*(?<![A-Z])VRN(?![A-Z]))", category="Health", priority=100)
+    db.add(mine)
     db.commit()
+    try:
+        categorize_transactions(db, account_id=acc)
+        assert db.get(Transaction, said).category == "Entertainment"
+        assert result(db, later) == ("Health", "rule")
+    finally:
+        db.delete(mine)
+        db.commit()
 
-    summary = categorize_transactions(db, account_id=acc_id)
-    pred = db.query(CategoryPrediction).filter(CategoryPrediction.transaction_id == txn.id).first()
-    assert pred is not None
-    assert pred.category in ["Other", "Shopping"]
+
+def test_narrations_stay_here_unless_the_llm_is_switched_on(db: Session, test_account, monkeypatch):
+    txn = add(db, test_account.id, "UPI/QZX WVJ")
+    asked = []
+
+    def fake(unmatched, key):
+        asked.append(unmatched)
+        return [{"transaction_id": txn, "category": "Travel", "confidence": 0.9}, {"transaction_id": uuid.uuid4(), "category": "Travel", "confidence": 0.9}]
+
+    monkeypatch.setattr(categorize, "_classify_with_llm", fake)
+    monkeypatch.setattr(categorize.settings, "OPENROUTER_API_KEY", "key")
+    categorize_transactions(db, account_id=test_account.id)
+    assert asked == []
+    monkeypatch.setattr(categorize.settings, "ANALYSIS_USE_LLM", True)
+    categorize_transactions(db, account_id=test_account.id)
+    # The second row was made up by the model and is ignored.
+    assert result(db, txn) == ("Travel", "llm")
