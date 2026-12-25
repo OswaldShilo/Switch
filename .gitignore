@@ -6,6 +6,7 @@ drizzle/
 get-login-link.mjs
 .worktrees/
 tests/eval/results/
+tests/chat-eval/results/
 .superpowers/
 .DS_Store
 summa.md

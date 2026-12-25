@@ -4,7 +4,7 @@ import { ZodError } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { db } from '../db/client.js';
 import { chatMessages } from '../db/schema.js';
-import { OPENROUTER_MODELS } from '../llm/models.js';
+import { OPENROUTER_MODELS, withFallbacks } from '../llm/models.js';
 import { CHAT_TOOLS } from './toolRegistry.js';
 import { nextCheck, SAFE_TO_SPEND_PROMPT, SAFE_TO_SPEND_TOOLS, type ChatCheck } from './safeToSpendTools.js';
 import { buildSystemPrompt } from './systemPrompt.js';
@@ -81,17 +81,20 @@ export const askClaudeWithOpenRouter: AskClaudeFn = async ({ system, messages, t
   const strict = process.env.LLM_STRICT_MODEL === '1';
   const temperature = process.env.LLM_TEMPERATURE !== undefined ? Number(process.env.LLM_TEMPERATURE) : undefined;
   const completion = await client.chat.completions.create({
-    model: process.env.CHAT_MODEL ?? OPENROUTER_MODELS[0],
-    max_tokens: 1024,
+    ...(strict ? { model: process.env.CHAT_MODEL ?? OPENROUTER_MODELS[0] } : withFallbacks(process.env.CHAT_MODEL)),
+    // Room for a long list of bills, and for models that think first. Evaluation runs keep the limit they were published with.
+    max_tokens: strict ? 1024 : 4096,
     messages: openAiMessages,
     tools: openAiTools,
     ...(temperature !== undefined ? { temperature } : {}),
-    // @ts-expect-error extra_body is OpenRouter's extension for model fallbacks, not part
-    // of the openai package's typed request shape — see backend/core/src/llm/models.ts.
-    extra_body: strict ? undefined : { models: OPENROUTER_MODELS },
   });
 
-  const choice = completion.choices[0].message;
+  // OpenRouter can report a provider's failure in the body of a 200 response.
+  const choice = completion.choices?.[0]?.message;
+  if (!choice) {
+    const { error } = completion as unknown as { error?: { message?: string } };
+    throw new Error(`OpenRouter returned no answer: ${error?.message ?? 'no reason given'}`);
+  }
   const content: Anthropic.ContentBlock[] = [];
   if (choice.content) {
     content.push({ type: 'text', text: choice.content });
@@ -207,7 +210,9 @@ export async function sendChatMessage(
 ): Promise<ChatTurnResult> {
   const askClaude = opts.askClaude ?? askClaudeWithOpenRouter;
   const memoryEnabled = opts.memoryEnabled ?? true;
-  const systemPrompt = buildSystemPrompt(new Date(), memoryEnabled) + (opts.safeToSpend ? SAFE_TO_SPEND_PROMPT : '');
+  // The app dates everything by India's calendar, which is a day ahead of UTC from 00:00 to 05:30 IST.
+  const now = opts.safeToSpend ? new Date(Date.now() + 5.5 * 3_600_000) : new Date();
+  const systemPrompt = buildSystemPrompt(now, memoryEnabled) + (opts.safeToSpend ? SAFE_TO_SPEND_PROMPT : '');
   const baseTools = memoryEnabled ? CHAT_TOOLS : CHAT_TOOLS.filter((t) => !MEMORY_TOOL_NAMES.has(t.name));
   const chatTools = opts.safeToSpend ? [...baseTools, ...SAFE_TO_SPEND_TOOLS] : baseTools;
   const tools: Anthropic.Tool[] = chatTools.map((t) => ({

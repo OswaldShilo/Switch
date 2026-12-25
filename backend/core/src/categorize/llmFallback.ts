@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import { OPENROUTER_MODELS } from '../llm/models.js';
+import { withFallbacks } from '../llm/models.js';
 import { CATEGORIES } from './taxonomy.js';
 
 export interface UncategorizedTxn {
@@ -23,8 +23,9 @@ export const classifyBatchWithClaude: ClassifyBatchFn = async (txns) => {
     baseURL: process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
   });
   const completion = await client.chat.completions.create({
-    model: OPENROUTER_MODELS[0],
-    max_tokens: 2048,
+    ...withFallbacks(),
+    // 50 transactions with their ids need about 3,000.
+    max_tokens: 8192,
     messages: [
       {
         role: 'user',
@@ -34,11 +35,10 @@ export const classifyBatchWithClaude: ClassifyBatchFn = async (txns) => {
           `Transactions: ${JSON.stringify(txns)}`,
       },
     ],
-    // @ts-expect-error extra_body is OpenRouter's extension for model fallbacks, not part
-    // of the openai package's typed request shape — see backend/core/src/llm/models.ts.
-    extra_body: { models: OPENROUTER_MODELS },
   });
   const text = completion.choices[0].message.content ?? '';
-  const parsed = JSON.parse(text) as Array<{ txn_id: string; category: string; confidence: number }>;
+  // Models often wrap the list in a ```json fence.
+  const list = text.slice(text.indexOf('['), text.lastIndexOf(']') + 1);
+  const parsed = JSON.parse(list) as Array<{ txn_id: string; category: string; confidence: number }>;
   return parsed.map((p) => ({ txnId: p.txn_id, category: p.category, confidence: p.confidence }));
 };
